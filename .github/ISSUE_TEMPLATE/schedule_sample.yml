@@ -1,0 +1,45 @@
+name: 📅 课表导出 / 快递通知格式适配
+description: 提交未能正确识别的教务课表格式（ICS/CSV/JSON）或快递取件通知文本样例
+title: "[Format] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > ⚠️ **脱敏提醒**：提交样例前，请务必将真实姓名、学号、手机号、详细门牌或真实取件码替换为虚拟占位内容（如 `张三`、`13800000000`、`12-3-4567`）。
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 样例类型
+      options:
+        - 课表导入文件（正方教务 / WakeUp / ICS / CSV / JSON）
+        - 快递取件通知 / 短信文本
+        - 校园一卡通页面字段识别
+    validations:
+      required: true
+
+  - type: input
+    id: source
+    attributes:
+      label: 来源系统或驿站/应用名称
+      placeholder: 例如：中南民大教务系统导出 CSV / 南区某驿站短信 / 菜鸟通知
+    validations:
+      required: true
+
+  - type: textarea
+    id: sample
+    attributes:
+      label: 脱敏后的原始样例片段
+      description: 请粘贴最小可复现的表头 + 1~2 行脱敏记录，或脱敏后的通知原文。
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: current_result
+    attributes:
+      label: 当前解析结果与期望字段映射
+      placeholder: 例如：当前提示缺少节次列；期望「节次」列 `1-2` 映射为第 1 至 2 节。
+    validations:
+      required: true

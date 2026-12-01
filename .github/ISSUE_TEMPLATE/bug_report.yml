@@ -1,0 +1,60 @@
+name: 🐛 Bug 反馈
+description: 反馈闪退、解析异常、界面错位或功能不符合预期的问题
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈问题！为保护个人隐私，**请勿上传包含真实学号、一卡通卡号、完整手机号或明文备份文件的截图与附件**。
+
+  - type: dropdown
+    id: module
+    attributes:
+      label: 所属模块
+      options:
+        - 今日首页 / 上下课倒计时
+        - 周课表视图 / 学期与作息
+        - 课表导入 / 班级口令分享
+        - 校园一卡通（内置 WebView / 卡面同步）
+        - 快递取件码中心（通知监听 / 剪贴板解析 / 核销）
+        - 外观主题与自定义壁纸
+        - 设置、加密存储与备份恢复
+        - 其他
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述与复现步骤
+      description: 请简要说明发生了什么，以及如何一步步重现该问题。
+      placeholder: |
+        1. 进入「……」页面
+        2. 点击「……」
+        3. 出现现象：……
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期行为
+      placeholder: 正常情况下应该呈现什么结果？
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: 设备与系统环境
+      description: 手机型号、系统版本（如 Xiaomi HyperOS 2 / Android 15 / iOS 18）及应用版本
+      placeholder: 例如：Redmi Note 12 Turbo · HyperOS · v1.0.0+1
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 诊断信息或截图（可选）
+      description: 可粘贴「设置 → 关于与开源」中的脱敏诊断摘要，或附上已打码的截图。

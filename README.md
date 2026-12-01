@@ -6,6 +6,7 @@
 
 集离线校园课表、中南民大校园一卡通、快递取件码中心与自定义通透外观于一体，所有个人数据仅加密保存在本机。
 
+[![CI](https://github.com/LinQi-QAQ/campus_hub/actions/workflows/ci.yml/badge.svg)](https://github.com/LinQi-QAQ/campus_hub/actions/workflows/ci.yml)
 [![School](https://img.shields.io/badge/SCUEC-中南民族大学-1F7A5A)](#项目简介)
 [![Flutter](https://img.shields.io/badge/Flutter-3.50+-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.14+-0175C2?logo=dart&logoColor=white)](https://dart.dev)
@@ -184,7 +185,7 @@ campus_hub/
 
 ## 反馈与贡献
 
-欢迎各位民大同学与开发者通过 [GitHub Issues](https://github.com/LinQi-QAQ/campus_hub/issues) 反馈 Bug、补充导出样例或提出新功能想法，也欢迎提交 Pull Request 共建。
+欢迎各位民大同学与开发者通过 [GitHub Issues](https://github.com/LinQi-QAQ/campus_hub/issues) 反馈 Bug、补充导出样例或提出新功能想法，也欢迎提交 Pull Request 共建。参与开发或报告安全问题前，请参阅 [`CONTRIBUTING.md`](./CONTRIBUTING.md) 与 [`SECURITY.md`](./SECURITY.md)。
 
 ---
 

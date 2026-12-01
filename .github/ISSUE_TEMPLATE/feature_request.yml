@@ -1,0 +1,29 @@
+name: ✨ 新功能建议
+description: 提出针对中南民大或通用校园日常场景的新功能与体验改进想法
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 使用场景与痛点
+      description: 你在日常校园生活中遇到了什么不便？（如涉及中南民大特定系统或生活场景请注明）
+      placeholder: 例如：期末查考场座位每次都要打开浏览器登教务系统很繁琐……
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望的功能或交互方案
+      description: 你希望在「校园日程」中如何完成这件事？
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: principles
+    attributes:
+      label: 项目原则确认
+      options:
+        - label: 该建议可在应用本地或内置 WebView 直连官方页面完成，不依赖第三方私有后台或外跳其他 App
+          required: false
