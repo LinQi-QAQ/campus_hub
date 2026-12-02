@@ -53,3 +53,5 @@ hs_err_pid*.log
 .env.*
 *.jks
 *.keystore
+key.properties
+/android/key.properties

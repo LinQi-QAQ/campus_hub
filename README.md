@@ -7,13 +7,14 @@
 集离线校园课表、中南民大校园一卡通、快递取件码中心与自定义通透外观于一体，所有个人数据仅加密保存在本机。
 
 [![CI](https://github.com/LinQi-QAQ/campus_hub/actions/workflows/ci.yml/badge.svg)](https://github.com/LinQi-QAQ/campus_hub/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/LinQi-QAQ/campus_hub?color=1F7A5A)](https://github.com/LinQi-QAQ/campus_hub/releases)
 [![School](https://img.shields.io/badge/SCUEC-中南民族大学-1F7A5A)](#项目简介)
 [![Flutter](https://img.shields.io/badge/Flutter-3.50+-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.14+-0175C2?logo=dart&logoColor=white)](https://dart.dev)
 [![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20iOS%20(Beta)-34D399)](#自行构建指南)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0F766E.svg)](./LICENSE)
 
-[核心特性](#核心特性) · [界面预览](#界面预览) · [自行构建指南](#自行构建指南) · [隐私与免责声明](#隐私与免责声明) · [路线图](#路线图)
+[核心特性](#核心特性) · [界面预览](#界面预览) · [下载安装](#下载安装) · [自行构建指南](#自行构建指南) · [隐私与免责声明](#隐私与免责声明) · [路线图](#路线图)
 
 </div>
 
@@ -52,11 +53,12 @@
 
 ### 2. 中南民大校园一卡通（应用内闭环）
 - 默认预置中南民族大学校园一卡通地址（`https://ykt.scuec.edu.cn`，亦可在设置中自定义网址）；
-- 首页直显卡面余额、卡号状态与低额提醒，支持手动编辑；
-- 点击进入内置 WebView 直连学校一卡通页面，登录后可一键提取同步卡面快照至本地，无需跳转外部浏览器。
+- 首页直显 `卡余额`、`过渡余额` 与 `合计` 金额及低额提醒（按总余额判断），支持手动编辑；
+- 支持开启应用启动与切回前台静默自动刷新（可在设置中关闭），也可点击进入内置 WebView 直连学校一卡通页面同步，无需跳转外部浏览器。
 
-### 3. 快递取件码中心（纯本地解析）
-- **三种录入方式**：手动添加、主动点击粘贴剪贴板识别、或授权 Android 通知监听（`NotificationListenerService`）自动提取取件通知。
+### 3. 快递取件码中心与菜鸟动态身份码（纯本地解析）
+- **三种录入方式**：手动添加、主动点击粘贴剪贴板识别、或授权 Android 通知监听（`NotificationListenerService`）自动提取取件通知（支持短信及菜鸟/淘宝/拼多多/京东/顺丰/丰巢等白名单应用）。
+- **软件内原生展示菜鸟动态身份码**：点击首页或快递中心 **「显示身份码」**，可在软件内直接以纯白高对比度扫码卡片实时展示动态身份码（自动提亮屏幕、同屏一键核销待取件及撤销）；未登录或需授权时自动切至内置交互网页，完成后自动切回原生卡片；动态码与条码图片仅在内存中实时同步，绝不落盘。
 - **动态驿站聚合与核销**：不硬编码固定站点，自动识别校内外各快递驿站/快递柜名称，支持关键词搜索、驿站别名合并、大字号取件核销与误触撤销。
 - **严格白名单过滤**：Android 通知监听仅处理常见短信与快递应用白名单，自动忽略验证码、银行与社交聊天通知，并在保存前剔除链接与 11 位以上手机号等敏感片段。
 
@@ -76,9 +78,23 @@
 
 ---
 
+## 下载安装
+
+前往 [GitHub Releases](https://github.com/LinQi-QAQ/campus_hub/releases/latest) 直接下载精简后的正式签名安装包：
+
+| 安装包 | 适用设备 | 说明 |
+| :--- | :--- | :--- |
+| **`campus_hub-v1.0.0-arm64-v8a.apk`** | **绝大多数现代 Android 手机（64 位 ARM）** | **推荐首选**：开启 R8 压缩与按架构拆包，体积最精简 |
+| `campus_hub-v1.0.0-armeabi-v7a.apk` | 老款 32 位 ARM Android 手机 | 仅当 64 位包提示无法安装时使用 |
+| `SHA256SUMS.txt` | 所有用户 | 安装前可用以核对 APK 完整 SHA-256 校验值 |
+
+> **升级提示**：若手机上此前安装过源码自编译的 Debug 测试版，因签名证书不同，请先在应用内「设置 → 备份与恢复」导出完整备份、卸载调试版后再安装正式版；此后所有正式版均可直接覆盖升级。
+
+---
+
 ## 自行构建指南
 
-本项目目前处于测试阶段，暂未发布预编译安装包，推荐直接从源码本地编译安装，全程无需额外配置私有密钥或后端环境变量。
+除直接下载 [GitHub Releases](https://github.com/LinQi-QAQ/campus_hub/releases) 的精简正式包外，也支持从源码本地编译安装，全程无需额外配置私有密钥或后端环境变量。
 
 ### 环境要求
 
@@ -173,12 +189,12 @@ campus_hub/
 
 - [x] 离线校园课表（任意开学日、悬浮周次快选、今日时间轴）
 - [x] 多源课表导入（正方 / WakeUp / ICS / CSV / JSON / 字段映射）与班级口令分享
-- [x] 中南民大校园一卡通内置 WebView 同步与离线卡面展示
-- [x] 快递取件码本地中心（通知白名单解析 / 剪贴板识别 / 驿站核销）
+- [x] 中南民大校园一卡通内置 WebView 同步（卡余额 / 过渡余额 / 自动刷新）与离线卡面展示
+- [x] 快递取件码本地中心（通知白名单解析 / 剪贴板识别 / 菜鸟动态身份码软件内原生展示 / 驿站核销）
 - [x] 新版通透 UI、6 套主题色、「南湖晨雾」等背景预设与自定义相册壁纸
+- [x] GitHub Actions 自动化测试与 Release APK 瘦身构建发布（`v1.0.0`）
 - [ ] 校园常用倒计时工具（洗烘取衣本地提醒、校历考试/放假倒计时）
 - [ ] 中南民大统一身份认证（`id.scuec.edu.cn`）与校外 WebVPN（`webvpn.scuec.edu.cn`）直连套件（一键导课表、查考场、查成绩绩点、查空教室）
-- [ ] GitHub Actions 自动化测试与 Release APK 瘦身构建发布
 - [ ] iOS 真机适配与体验优化
 
 ---
