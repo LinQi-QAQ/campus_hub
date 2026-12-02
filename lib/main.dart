@@ -10,9 +10,11 @@ import 'core/ui.dart';
 import 'core/wallpaper_store.dart';
 import 'features/campus_card/campus_card.dart';
 import 'features/campus_card/campus_card_navigation.dart';
+import 'features/campus_card/campus_card_refresh.dart';
 import 'features/campus_card/campus_card_webview_page.dart';
 import 'features/home/home_page.dart';
 import 'features/parcels/parcel_capture_bridge.dart';
+import 'features/parcels/parcel_identity_webview_page.dart';
 import 'features/schedule/week_page.dart';
 import 'features/settings/settings_page.dart';
 
@@ -25,8 +27,10 @@ class CampusApp extends StatefulWidget {
     this.now = DateTime.now,
     this.adapter = const ExternalCampusCardAdapter(),
     this.cardNavigator = const WebViewCampusCardNavigator(),
+    this.cardRefresher,
     this.appInfo = const SystemAppInfo(),
     this.parcelCaptureBridge = const PlatformParcelCaptureBridge(),
+    this.parcelIdentityNavigator = const WebViewParcelIdentityNavigator(),
     this.wallpaperStore,
   });
 
@@ -34,8 +38,10 @@ class CampusApp extends StatefulWidget {
   final DateTime Function() now;
   final CampusCardAdapter adapter;
   final CampusCardNavigator cardNavigator;
+  final CampusCardRefresher? cardRefresher;
   final AppInfo appInfo;
   final ParcelCaptureBridge parcelCaptureBridge;
+  final ParcelIdentityNavigator parcelIdentityNavigator;
   final WallpaperStore? wallpaperStore;
 
   @override
@@ -134,8 +140,10 @@ class _CampusAppState extends State<CampusApp> {
           now: widget.now,
           adapter: widget.adapter,
           cardNavigator: widget.cardNavigator,
+          cardRefresher: widget.cardRefresher,
           appInfo: widget.appInfo,
           parcelCaptureBridge: widget.parcelCaptureBridge,
+          parcelIdentityNavigator: widget.parcelIdentityNavigator,
           wallpaperStore: _wallpapers,
           previewAppearance: _previewAppearance,
         );
@@ -150,8 +158,10 @@ class _CampusShell extends StatefulWidget {
     required this.now,
     required this.adapter,
     required this.cardNavigator,
+    required this.cardRefresher,
     required this.appInfo,
     required this.parcelCaptureBridge,
+    required this.parcelIdentityNavigator,
     required this.wallpaperStore,
     required this.previewAppearance,
   });
@@ -160,8 +170,10 @@ class _CampusShell extends StatefulWidget {
   final DateTime Function() now;
   final CampusCardAdapter adapter;
   final CampusCardNavigator cardNavigator;
+  final CampusCardRefresher? cardRefresher;
   final AppInfo appInfo;
   final ParcelCaptureBridge parcelCaptureBridge;
+  final ParcelIdentityNavigator parcelIdentityNavigator;
   final WallpaperStore wallpaperStore;
   final ValueChanged<AppPreferences?> previewAppearance;
 
@@ -177,9 +189,15 @@ class _CampusShellState extends State<_CampusShell> {
     bridge: widget.parcelCaptureBridge,
     now: widget.now,
   );
+  late final _cardRefresh = CampusCardRefreshController(
+    session: widget.session,
+    refresher: widget.cardRefresher,
+    now: widget.now,
+  );
 
   @override
   void dispose() {
+    _cardRefresh.dispose();
     _parcelCapture.dispose();
     super.dispose();
   }
@@ -199,30 +217,44 @@ class _CampusShellState extends State<_CampusShell> {
         body: SafeArea(
           top: false,
           bottom: false,
-          child: IndexedStack(
-            index: _tab,
+          child: Stack(
             children: [
-              HomePage(
-                session: widget.session,
-                now: widget.now,
-                adapter: widget.adapter,
-                cardNavigator: widget.cardNavigator,
-                parcelCapture: _parcelCapture,
-                openWeek: () => setState(() => _tab = 1),
+              IndexedStack(
+                index: _tab,
+                children: [
+                  HomePage(
+                    session: widget.session,
+                    now: widget.now,
+                    adapter: widget.adapter,
+                    cardNavigator: widget.cardNavigator,
+                    cardRefresh: _cardRefresh,
+                    parcelCapture: _parcelCapture,
+                    parcelIdentityNavigator: widget.parcelIdentityNavigator,
+                    openWeek: () => setState(() => _tab = 1),
+                  ),
+                  WeekPage(
+                    key: ValueKey((term.startDate, term.monday, term.weeks)),
+                    session: widget.session,
+                    now: widget.now,
+                    active: _tab == 1,
+                  ),
+                  SettingsPage(
+                    session: widget.session,
+                    appInfo: widget.appInfo,
+                    now: widget.now,
+                    parcelCapture: _parcelCapture,
+                    wallpaperStore: widget.wallpaperStore,
+                    previewAppearance: widget.previewAppearance,
+                  ),
+                ],
               ),
-              WeekPage(
-                key: ValueKey((term.startDate, term.monday, term.weeks)),
-                session: widget.session,
-                now: widget.now,
-                active: _tab == 1,
-              ),
-              SettingsPage(
-                session: widget.session,
-                appInfo: widget.appInfo,
-                now: widget.now,
-                parcelCapture: _parcelCapture,
-                wallpaperStore: widget.wallpaperStore,
-                previewAppearance: widget.previewAppearance,
+              Positioned(
+                left: 0,
+                top: 0,
+                child: ListenableBuilder(
+                  listenable: _cardRefresh,
+                  builder: (context, _) => _cardRefresh.buildHost(context),
+                ),
               ),
             ],
           ),

@@ -7,6 +7,7 @@ import '../schedule/schedule.dart' show clockLabel, dateLabel;
 import 'parcel_actions.dart';
 import 'parcel_capture_bridge.dart';
 import 'parcel_editor_sheet.dart';
+import 'parcel_identity_webview_page.dart';
 import 'parcel_models.dart';
 import 'parcel_settings_page.dart';
 
@@ -15,11 +16,13 @@ class ParcelCenterPage extends StatefulWidget {
     required this.session,
     required this.capture,
     required this.now,
+    required this.identityNavigator,
     super.key,
   });
   final CampusSession session;
   final ParcelCaptureController capture;
   final DateTime Function() now;
+  final ParcelIdentityNavigator identityNavigator;
 
   @override
   State<ParcelCenterPage> createState() => _ParcelCenterPageState();
@@ -200,6 +203,16 @@ class _ParcelCenterPageState extends State<ParcelCenterPage> {
                           ),
                           icon: const Icon(Icons.add_rounded),
                           label: const Text('手动添加'),
+                        ),
+                        FilledButton.tonalIcon(
+                          onPressed: () => widget.identityNavigator.open(
+                            context,
+                            session: widget.session,
+                            now: widget.now,
+                            initialStation: activeStation,
+                          ),
+                          icon: const Icon(Icons.qr_code_2_rounded),
+                          label: const Text('显示身份码'),
                         ),
                         if (_history && items.isNotEmpty)
                           TextButton(

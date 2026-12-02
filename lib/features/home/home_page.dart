@@ -6,11 +6,13 @@ import '../../core/campus_session.dart';
 import '../../core/ui.dart';
 import '../campus_card/campus_card.dart';
 import '../campus_card/campus_card_navigation.dart';
+import '../campus_card/campus_card_refresh.dart';
 import '../campus_card/campus_card_tile.dart';
 import '../schedule/course_editor.dart';
 import '../schedule/schedule.dart';
 import '../parcels/parcel_capture_bridge.dart';
 import '../parcels/parcel_home_card.dart';
+import '../parcels/parcel_identity_webview_page.dart';
 
 typedef _Lesson = ({Course course, DateTime start, DateTime end});
 
@@ -20,8 +22,10 @@ class HomePage extends StatefulWidget {
     required this.now,
     required this.adapter,
     required this.cardNavigator,
+    required this.cardRefresh,
     required this.openWeek,
     required this.parcelCapture,
+    required this.parcelIdentityNavigator,
     super.key,
   });
 
@@ -29,8 +33,10 @@ class HomePage extends StatefulWidget {
   final DateTime Function() now;
   final CampusCardAdapter adapter;
   final CampusCardNavigator cardNavigator;
+  final CampusCardRefreshController cardRefresh;
   final VoidCallback openWeek;
   final ParcelCaptureController parcelCapture;
+  final ParcelIdentityNavigator parcelIdentityNavigator;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -129,6 +135,7 @@ class _HomePageState extends State<HomePage> {
           CampusCardTile(
             session: widget.session,
             navigator: widget.cardNavigator,
+            refresh: widget.cardRefresh,
             external: widget.adapter,
             now: widget.now,
           ),
@@ -136,6 +143,7 @@ class _HomePageState extends State<HomePage> {
           ParcelHomeCard(
             session: widget.session,
             capture: widget.parcelCapture,
+            identityNavigator: widget.parcelIdentityNavigator,
             now: widget.now,
           ),
         ],

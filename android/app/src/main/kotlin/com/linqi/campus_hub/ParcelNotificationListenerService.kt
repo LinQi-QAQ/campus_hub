@@ -59,6 +59,7 @@ class ParcelNotificationListenerService : NotificationListenerService() {
             "com.oplus.mms" to "短信",
             "com.vivo.mms" to "短信",
             "com.cainiao.wireless" to "菜鸟",
+            "com.taobao.taobao" to "淘宝",
             "com.xunmeng.pinduoduo" to "拼多多",
             "com.jd.jdmobile" to "京东",
             "com.sf.activity" to "顺丰",

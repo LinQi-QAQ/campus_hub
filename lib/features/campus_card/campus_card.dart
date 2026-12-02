@@ -33,11 +33,15 @@ class CampusCardInfo {
     this.cardNumber = '',
     this.status = '',
     this.balance,
+    this.pendingBalance,
     this.threshold = 2000,
+    this.autoRefreshOnLaunch = true,
     DateTime? updatedAt,
   }) : updatedAt = updatedAt?.toUtc() {
     parseServiceUrl(url);
-    if (threshold < 0 || (balance != null && balance! < 0)) {
+    if (threshold < 0 ||
+        (balance != null && balance! < 0) ||
+        (pendingBalance != null && pendingBalance! < 0)) {
       throw const FormatException('余额和提醒阈值必须为非负金额');
     }
   }
@@ -45,13 +49,16 @@ class CampusCardInfo {
   factory CampusCardInfo.fromJson(Object? value, {required String legacyUrl}) {
     final json = objectValue(value);
     final timestamp = json['updatedAt'] as String?;
+    final autoRefresh = json['autoRefreshOnLaunch'];
     return CampusCardInfo(
       url: json['url'] as String? ?? legacyUrl,
       holderName: json['holderName'] as String? ?? '',
       cardNumber: json['cardNumber'] as String? ?? '',
       status: json['status'] as String? ?? '',
       balance: json['balance'] as int?,
+      pendingBalance: json['pendingBalance'] as int?,
       threshold: json['threshold'] as int? ?? 2000,
+      autoRefreshOnLaunch: autoRefresh is bool ? autoRefresh : true,
       updatedAt: timestamp == null ? null : DateTime.tryParse(timestamp),
     );
   }
@@ -61,18 +68,34 @@ class CampusCardInfo {
   final String cardNumber;
   final String status;
   final int? balance;
+  final int? pendingBalance;
   final int threshold;
+  final bool autoRefreshOnLaunch;
   final DateTime? updatedAt;
 
-  bool get isLow => balance != null && balance! <= threshold;
+  int? get totalBalance => switch ((balance, pendingBalance)) {
+    (final int card, final int pending) => card + pending,
+    (final card, final pending) => card ?? pending,
+  };
 
-  CampusCardInfo withSettings({String? url, int? threshold}) => CampusCardInfo(
+  bool get isLow {
+    final total = totalBalance;
+    return total != null && total <= threshold;
+  }
+
+  CampusCardInfo withSettings({
+    String? url,
+    int? threshold,
+    bool? autoRefreshOnLaunch,
+  }) => CampusCardInfo(
     url: url ?? this.url,
     holderName: holderName,
     cardNumber: cardNumber,
     status: status,
     balance: balance,
+    pendingBalance: pendingBalance,
     threshold: threshold ?? this.threshold,
+    autoRefreshOnLaunch: autoRefreshOnLaunch ?? this.autoRefreshOnLaunch,
     updatedAt: updatedAt,
   );
 
@@ -86,16 +109,21 @@ class CampusCardInfo {
     return CampusCardInfo(
       url: url,
       threshold: threshold,
+      autoRefreshOnLaunch: autoRefreshOnLaunch,
       holderName: retain(snapshot.holderName, holderName),
       cardNumber: retain(snapshot.cardNumber, cardNumber),
       status: retain(snapshot.status, status),
       balance: snapshot.balance ?? balance,
+      pendingBalance: snapshot.pendingBalance ?? pendingBalance,
       updatedAt: now,
     );
   }
 
-  CampusCardInfo clearSnapshot() =>
-      CampusCardInfo(url: url, threshold: threshold);
+  CampusCardInfo clearSnapshot() => CampusCardInfo(
+    url: url,
+    threshold: threshold,
+    autoRefreshOnLaunch: autoRefreshOnLaunch,
+  );
 
   Map<String, Object?> toJson() => {
     'url': url,
@@ -103,7 +131,9 @@ class CampusCardInfo {
     'cardNumber': cardNumber,
     'status': status,
     'balance': balance,
+    'pendingBalance': pendingBalance,
     'threshold': threshold,
+    'autoRefreshOnLaunch': autoRefreshOnLaunch,
     'updatedAt': updatedAt?.toIso8601String(),
   };
 }

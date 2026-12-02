@@ -1,5 +1,39 @@
 import '../schedule/schedule.dart' show objectValue;
 
+const defaultParcelIdentityCodeUrl =
+    'https://page.cainiao.com/cn-app-web/identity-code/index.html#/?bizEntry=TAOBAO_GUOGUO';
+const alternateParcelIdentityCodeUrl =
+    'https://market.m.taobao.com/app/cn-yz/multi-activity/authCode.html?bizEntry=TAOBAO_GUOGUO';
+const taobaoLoginParcelIdentityUrl =
+    'https://login.m.taobao.com/login.htm?redirectURL=https%3A%2F%2Fpage.cainiao.com%2Fcn-app-web%2Fidentity-code%2Findex.html%23%2F%3FbizEntry%3DTAOBAO_GUOGUO';
+
+const parcelIdentityInvalidUrlPattern =
+    r'[\s\\\x00-\x1f\x7f-\x9f]|%(?![0-9a-fA-F]{2})|%(?:0[0-9a-f]|1[0-9a-f]|7f)';
+final _invalidIdentityUrl = RegExp(
+  parcelIdentityInvalidUrlPattern,
+  caseSensitive: false,
+);
+
+Uri? parcelIdentityWebUri(String value, {bool allowHttp = false}) {
+  if (_invalidIdentityUrl.hasMatch(value)) return null;
+  final uri = Uri.tryParse(value);
+  if (uri == null ||
+      !uri.hasAuthority ||
+      uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty ||
+      uri.authority.contains('@') ||
+      (uri.hasPort && (uri.port < 1 || uri.port > 65535))) {
+    return null;
+  }
+  return uri.isScheme('https') || (allowHttp && uri.isScheme('http'))
+      ? uri
+      : null;
+}
+
+Uri parseParcelIdentityUrl(String value) =>
+    parcelIdentityWebUri(value) ??
+    (throw const FormatException('请输入有效的 HTTPS 网页地址，地址不能包含账号或非法字符'));
+
 enum ParcelSource { notification, clipboard, manual }
 
 const unknownParcelStation = '未识别驿站';
@@ -187,14 +221,19 @@ class CustomParcelRule {
 class ParcelSettings {
   const ParcelSettings.defaults()
     : notificationCaptureEnabled = true,
+      identityCodeUrl = defaultParcelIdentityCodeUrl,
+      boostIdentityBrightness = true,
       stationAliases = const {},
       customRules = const [];
 
   ParcelSettings({
     this.notificationCaptureEnabled = true,
+    String identityCodeUrl = defaultParcelIdentityCodeUrl,
+    this.boostIdentityBrightness = true,
     Map<String, String> stationAliases = const {},
     List<CustomParcelRule> customRules = const [],
-  }) : stationAliases = Map.unmodifiable(stationAliases),
+  }) : identityCodeUrl = parseParcelIdentityUrl(identityCodeUrl).toString(),
+       stationAliases = Map.unmodifiable(stationAliases),
        customRules = List.unmodifiable(customRules);
 
   factory ParcelSettings.fromJson(Object? value) {
@@ -203,6 +242,15 @@ class ParcelSettings {
     return ParcelSettings(
       notificationCaptureEnabled:
           json['notificationCaptureEnabled'] as bool? ?? true,
+      identityCodeUrl: switch (json['identityCodeUrl']) {
+        final String url =>
+          parcelIdentityWebUri(url)?.toString() ?? defaultParcelIdentityCodeUrl,
+        _ => defaultParcelIdentityCodeUrl,
+      },
+      boostIdentityBrightness: switch (json['boostIdentityBrightness']) {
+        final bool enabled => enabled,
+        _ => true,
+      },
       stationAliases: Map<String, String>.from(
         json['stationAliases'] as Map? ?? const {},
       ),
@@ -213,22 +261,31 @@ class ParcelSettings {
   }
 
   final bool notificationCaptureEnabled;
+  final String identityCodeUrl;
+  final bool boostIdentityBrightness;
   final Map<String, String> stationAliases;
   final List<CustomParcelRule> customRules;
 
   ParcelSettings copyWith({
     bool? notificationCaptureEnabled,
+    String? identityCodeUrl,
+    bool? boostIdentityBrightness,
     Map<String, String>? stationAliases,
     List<CustomParcelRule>? customRules,
   }) => ParcelSettings(
     notificationCaptureEnabled:
         notificationCaptureEnabled ?? this.notificationCaptureEnabled,
+    identityCodeUrl: identityCodeUrl ?? this.identityCodeUrl,
+    boostIdentityBrightness:
+        boostIdentityBrightness ?? this.boostIdentityBrightness,
     stationAliases: stationAliases ?? this.stationAliases,
     customRules: customRules ?? this.customRules,
   );
 
   Map<String, Object?> toJson() => {
     'notificationCaptureEnabled': notificationCaptureEnabled,
+    'identityCodeUrl': identityCodeUrl,
+    'boostIdentityBrightness': boostIdentityBrightness,
     'stationAliases': stationAliases,
     'customRules': customRules.map((rule) => rule.toJson()).toList(),
   };
@@ -331,13 +388,41 @@ class ParcelCenter {
     return updated.length == items.length ? this : _withItems(updated);
   }
 
-  ParcelCenter markPicked(String id, DateTime now) => _update(
-    id,
-    (item) => item.pickedUpAt == null ? item.copyWith(pickedUpAt: now) : item,
-  );
+  ParcelCenter markPicked(String id, DateTime now) => markAllPicked([id], now);
 
-  ParcelCenter restorePending(String id) =>
-      _update(id, (item) => item.copyWith(clearPickedUpAt: true));
+  ParcelCenter restorePending(String id) => restoreAllPending([id]);
+
+  ParcelCenter markAllPicked(Iterable<String> ids, DateTime now) =>
+      _changePickups(
+        ids,
+        (item) => item.pickedUpAt == null,
+        (item) => item.copyWith(pickedUpAt: now),
+      );
+
+  ParcelCenter restoreAllPending(Iterable<String> ids, {DateTime? pickedAt}) =>
+      _changePickups(
+        ids,
+        (item) =>
+            item.pickedUpAt != null &&
+            (pickedAt == null || item.pickedUpAt == pickedAt),
+        (item) => item.copyWith(clearPickedUpAt: true),
+      );
+
+  ParcelCenter _changePickups(
+    Iterable<String> ids,
+    bool Function(ParcelItem) matches,
+    ParcelItem Function(ParcelItem) change,
+  ) {
+    final selected = ids.toSet();
+    if (selected.isEmpty) return this;
+    var changed = false;
+    final updated = items.map((item) {
+      if (!selected.contains(item.id) || !matches(item)) return item;
+      changed = true;
+      return change(item);
+    }).toList();
+    return changed ? _withItems(updated) : this;
+  }
 
   ParcelCenter updateItem(
     String id, {

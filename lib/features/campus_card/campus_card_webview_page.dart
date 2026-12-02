@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -9,6 +8,7 @@ import '../../core/ui.dart';
 import 'campus_card.dart';
 import 'campus_card_navigation.dart';
 import 'campus_card_parser.dart';
+import 'campus_card_webview_support.dart';
 
 class WebViewCampusCardNavigator implements CampusCardNavigator {
   const WebViewCampusCardNavigator();
@@ -20,6 +20,7 @@ class WebViewCampusCardNavigator implements CampusCardNavigator {
     required CampusCardAdapter external,
     required Future<void> Function(CampusCardSnapshot) onSnapshot,
     required Future<void> Function() onClearSnapshot,
+    VoidCallback? onLoginCacheCleared,
   }) => Navigator.of(context).push<void>(
     MaterialPageRoute(
       builder: (_) => CampusCardWebViewPage(
@@ -27,6 +28,7 @@ class WebViewCampusCardNavigator implements CampusCardNavigator {
         external: external,
         onSnapshot: onSnapshot,
         onClearSnapshot: onClearSnapshot,
+        onLoginCacheCleared: onLoginCacheCleared,
       ),
     ),
   );
@@ -38,6 +40,7 @@ class CampusCardWebViewPage extends StatefulWidget {
     required this.external,
     required this.onSnapshot,
     required this.onClearSnapshot,
+    this.onLoginCacheCleared,
     super.key,
   });
 
@@ -45,54 +48,22 @@ class CampusCardWebViewPage extends StatefulWidget {
   final CampusCardAdapter external;
   final Future<void> Function(CampusCardSnapshot) onSnapshot;
   final Future<void> Function() onClearSnapshot;
+  final VoidCallback? onLoginCacheCleared;
 
   @override
   State<CampusCardWebViewPage> createState() => _CampusCardWebViewState();
 }
 
-enum _Menu { back, refresh, home, sync, browser, clear }
+enum _Menu { refresh, home, browser, clear }
 
-enum _Sync { complete, partial, empty, auth, otherSite, waiting, failed }
+enum _Sync { found, empty, auth, otherSite, waiting, failed }
 
-final _invalidNavigation = RegExp(r'[\s\x00-\x1f\x7f\\]|%(?![0-9a-fA-F]{2})');
-const _blockedNavigationSchemes = {
-  'javascript',
-  'vbscript',
-  'data',
-  'file',
-  'content',
-  'intent',
-  'android-app',
-  'blob',
-  'about',
-  'view-source',
-  'chrome',
-  'chrome-extension',
-  'resource',
-  'jar',
-  'shell',
-  'app-settings',
-  'tel',
-  'sms',
-  'smsto',
-};
+class _SyncResult {
+  const _SyncResult(this.status, {this.balance, this.pendingBalance});
 
-Uri? _navigationUri(String value) {
-  final url = value.trim();
-  if (_invalidNavigation.hasMatch(url)) return null;
-  final uri = Uri.tryParse(url);
-  if (uri == null ||
-      !uri.hasScheme ||
-      uri.userInfo.isNotEmpty ||
-      url.length == uri.scheme.length + 1 ||
-      _blockedNavigationSchemes.contains(uri.scheme)) {
-    return null;
-  }
-  if ((uri.hasAuthority || uri.isScheme('http') || uri.isScheme('https')) &&
-      uri.host.isEmpty) {
-    return null;
-  }
-  return uri;
+  final _Sync status;
+  final int? balance;
+  final int? pendingBalance;
 }
 
 class _CampusCardWebViewState extends State<CampusCardWebViewPage> {
@@ -105,8 +76,10 @@ class _CampusCardWebViewState extends State<CampusCardWebViewPage> {
   bool _goingBack = false;
   bool _syncing = false;
   bool _clearing = false;
-  Timer? _retry;
-  static const _textMarker = 'campus-card:';
+  final _samples = <Timer>[];
+  String? _samplingUrl;
+  int? _queuedSample;
+  CampusCardSnapshot? _lastSnapshot;
 
   @override
   void initState() {
@@ -153,8 +126,7 @@ class _CampusCardWebViewState extends State<CampusCardWebViewPage> {
 
   void _pageStarted() {
     if (!mounted) return;
-    _retry?.cancel();
-    _generation++;
+    _cancelSampling();
     setState(() {
       _ready = false;
       _hasError = false;
@@ -164,8 +136,7 @@ class _CampusCardWebViewState extends State<CampusCardWebViewPage> {
 
   void _pageError() {
     if (!mounted) return;
-    _retry?.cancel();
-    _generation++;
+    _cancelSampling();
     setState(() {
       _ready = false;
       _hasError = true;
@@ -184,42 +155,58 @@ class _CampusCardWebViewState extends State<CampusCardWebViewPage> {
   }
 
   void _urlChanged(UrlChange change) {
-    if (!mounted || !_ready || _clearing || change.url == null) return;
+    if (!mounted || _clearing) return;
+    final url = change.url;
+    if (!_ready || url == null) {
+      _cancelSampling();
+      return;
+    }
     unawaited(_refreshHistory());
-    _scheduleSync(change.url!, immediate: false);
+    _scheduleSync(url, immediate: false);
+  }
+
+  void _cancelSampling() {
+    for (final timer in _samples) {
+      timer.cancel();
+    }
+    _samples.clear();
+    _samplingUrl = null;
+    _queuedSample = null;
+    _lastSnapshot = null;
+    _generation++;
   }
 
   void _scheduleSync(String location, {required bool immediate}) {
-    _retry?.cancel();
-    final generation = ++_generation;
+    if (_samplingUrl == location) return;
+    _cancelSampling();
     final url = Uri.tryParse(location);
     if (url == null || !canReadCampusCardPage(url, widget.site)) return;
-    if (immediate) {
-      unawaited(_autoSync(generation));
-    } else {
-      _retry = Timer(const Duration(milliseconds: 250), () {
-        unawaited(_autoSync(generation));
-      });
+    _samplingUrl = location;
+    final generation = _generation;
+    for (final offset in [if (!immediate) 250, 600, 1600, 3200]) {
+      _samples.add(
+        Timer(Duration(milliseconds: offset), () => _sample(generation)),
+      );
     }
+    if (immediate) _sample(generation);
   }
 
-  Future<void> _autoSync(int generation) async {
-    final result = await _read(generation);
-    if (!mounted || generation != _generation || _clearing) return;
-    if (result == _Sync.empty ||
-        result == _Sync.partial ||
-        result == _Sync.waiting) {
-      _retry?.cancel();
-      _retry = Timer(const Duration(milliseconds: 1100), () {
-        unawaited(_read(generation));
-      });
+  void _sample(int generation) {
+    if (!_current(generation)) return;
+    if (_syncing) {
+      _queuedSample = generation;
+    } else {
+      unawaited(_read(generation));
     }
   }
 
   NavigationDecision _decide(NavigationRequest request) {
-    final target = _navigationUri(request.url);
+    final target = campusCardNavigationUri(request.url);
     if (target == null) return NavigationDecision.prevent;
     if (target.isScheme('https') || target.isScheme('http')) {
+      if (request.isMainFrame && _samplingUrl != request.url) {
+        _cancelSampling();
+      }
       return NavigationDecision.navigate;
     }
     if (request.isMainFrame && mounted && !_clearing) {
@@ -243,24 +230,30 @@ class _CampusCardWebViewState extends State<CampusCardWebViewPage> {
     if (controller == null) return;
     try {
       final canBack = await controller.canGoBack();
-      if (mounted && canBack != _canBack) setState(() => _canBack = canBack);
+      if (mounted &&
+          identical(controller, _controller) &&
+          canBack != _canBack) {
+        setState(() => _canBack = canBack);
+      }
     } catch (_) {
       // The native view may have been detached during navigation.
     }
   }
 
-  Future<void> _back({bool closeRoute = true}) async {
-    if (_goingBack || _clearing) return;
+  Future<void> _webBack() async {
+    final controller = _controller;
+    if (controller == null || !_canBack || _goingBack || _clearing) return;
     _goingBack = true;
     try {
-      final controller = _controller;
-      if (controller != null && await controller.canGoBack()) {
+      if (await controller.canGoBack() &&
+          mounted &&
+          identical(controller, _controller) &&
+          !_clearing) {
+        _cancelSampling();
         await controller.goBack();
-      } else if (mounted && closeRoute) {
-        Navigator.of(context).pop();
       }
     } catch (_) {
-      if (mounted && closeRoute) Navigator.of(context).pop();
+      if (mounted) inform(context, '无法返回上一网页');
     } finally {
       _goingBack = false;
     }
@@ -269,72 +262,69 @@ class _CampusCardWebViewState extends State<CampusCardWebViewPage> {
   bool _current(int generation) =>
       mounted && !_clearing && _ready && _generation == generation;
 
-  Future<_Sync> _read(int generation) async {
+  Future<_SyncResult> _read(int generation) async {
     final controller = _controller;
     if (controller == null || !_current(generation) || _syncing) {
-      return _Sync.waiting;
+      return const _SyncResult(_Sync.waiting);
     }
     _syncing = true;
     try {
       final rawUrl = await controller.currentUrl();
-      if (!_current(generation)) return _Sync.waiting;
+      if (!_current(generation)) return const _SyncResult(_Sync.waiting);
       final url = rawUrl == null ? null : Uri.tryParse(rawUrl);
-      if (url == null) return _Sync.waiting;
-      if (isAuthenticationPage(url, widget.site)) return _Sync.auth;
-      if (!canReadCampusCardPage(url, widget.site)) return _Sync.otherSite;
-      // Recheck the actual frame immediately before reading. Keep any
-      // transient query tokens out of the script and its return value.
+      if (url == null) return const _SyncResult(_Sync.waiting);
+      if (isAuthenticationPage(url, widget.site)) {
+        return const _SyncResult(_Sync.auth);
+      }
+      if (!canReadCampusCardPage(url, widget.site)) {
+        return const _SyncResult(_Sync.otherSite);
+      }
       final result = await controller.runJavaScriptReturningResult(
-        "(() => {"
-        "if (location.origin !== ${jsonEncode(url.origin)} || "
-        "document.readyState !== 'complete') return '';"
-        "const auth = new RegExp(${jsonEncode(campusCardAuthRoutePattern)}, 'i');"
-        "if (auth.test(decodeURIComponent(location.pathname)) || "
-        "auth.test(decodeURIComponent(location.hash))) return '';"
-        "const route = new URLSearchParams(location.search);"
-        "for (const key of route.keys()) {"
-        "if (['action', 'view', 'page'].includes(key.toLowerCase()) && "
-        "route.getAll(key).some(value => auth.test(value))) return '';"
-        "}"
-        "return '$_textMarker' + (document.body?.innerText ?? '').slice(0, $campusCardTextLimit);"
-        "})()",
+        campusCardVisibleTextScript(url.origin),
       );
       if (!_current(generation) ||
           await controller.currentUrl() != rawUrl ||
           !_current(generation)) {
-        return _Sync.waiting;
+        return const _SyncResult(_Sync.waiting);
       }
-      final snapshot = parseCampusCardSnapshot(_readText(result));
-      if (!hasCampusCardData(snapshot)) return _Sync.empty;
-      await widget.onSnapshot(snapshot);
-      return snapshot.balance != null &&
-              snapshot.holderName != null &&
-              snapshot.cardNumber != null &&
-              snapshot.status != null
-          ? _Sync.complete
-          : _Sync.partial;
+      final snapshot = parseCampusCardSnapshot(
+        decodeCampusCardVisibleText(result),
+      );
+      if (!hasCampusCardData(snapshot)) {
+        return const _SyncResult(_Sync.empty);
+      }
+      if (snapshot != _lastSnapshot) {
+        await widget.onSnapshot(snapshot);
+        if (_current(generation)) _lastSnapshot = snapshot;
+      }
+      return _SyncResult(
+        _Sync.found,
+        balance: snapshot.balance,
+        pendingBalance: snapshot.pendingBalance,
+      );
     } catch (_) {
-      return _Sync.failed;
+      return const _SyncResult(_Sync.failed);
     } finally {
       _syncing = false;
+      if (_queuedSample case final pending?) {
+        _queuedSample = null;
+        _sample(pending);
+      }
     }
-  }
-
-  String _readText(Object result) {
-    if (result is! String) return '';
-    // Android can return a JSON-quoted string, whereas WKWebView returns it raw.
-    final decoded = result.startsWith('"') ? jsonDecode(result) : result;
-    return decoded is String && decoded.startsWith(_textMarker)
-        ? decoded.substring(_textMarker.length)
-        : '';
   }
 
   Future<void> _manualSync() async {
     if (_clearing) return;
     final result = await _read(_generation);
     if (!mounted) return;
-    inform(context, switch (result) {
-      _Sync.complete || _Sync.partial => '已同步本页识别到的一卡通信息',
+    inform(context, switch (result.status) {
+      _Sync.found => switch ((result.balance, result.pendingBalance)) {
+        (final int balance, final int pending) =>
+          '已同步一卡通信息（卡余额 ¥${yuan(balance)}，过渡余额 ¥${yuan(pending)}）',
+        (final int balance, null) => '已同步一卡通信息（余额 ¥${yuan(balance)}）',
+        (null, final int pending) => '已同步一卡通信息（过渡余额 ¥${yuan(pending)}）',
+        (null, null) => '已同步本页识别到的一卡通信息',
+      },
       _Sync.auth => '请在登录完成后回到一卡通业务页同步',
       _Sync.otherSite => '请回到配置的一卡通站点同步',
       _Sync.waiting => '页面正在加载或同步，请稍后再试',
@@ -386,6 +376,7 @@ class _CampusCardWebViewState extends State<CampusCardWebViewPage> {
       await WebViewCookieManager().clearCookies();
       await controller.clearLocalStorage();
       await controller.clearCache();
+      widget.onLoginCacheCleared?.call();
       if (clearSnapshot) await widget.onClearSnapshot();
       if (mounted) inform(context, '一卡通登录缓存已清除');
     } catch (_) {
@@ -432,14 +423,10 @@ class _CampusCardWebViewState extends State<CampusCardWebViewPage> {
   Future<void> _select(_Menu action) async {
     if (_clearing) return;
     switch (action) {
-      case _Menu.back:
-        await _back(closeRoute: false);
       case _Menu.refresh:
         await _refresh();
       case _Menu.home:
         await _loadHome();
-      case _Menu.sync:
-        await _manualSync();
       case _Menu.browser:
         await _openExternal(widget.site);
       case _Menu.clear:
@@ -449,85 +436,83 @@ class _CampusCardWebViewState extends State<CampusCardWebViewPage> {
 
   @override
   void dispose() {
-    _retry?.cancel();
+    _cancelSampling();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
-    return PopScope<void>(
-      canPop: _ready && !_canBack && !_clearing,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(_back());
-      },
-      child: Scaffold(
-        appBar: AppBar(
-          leading: BackButton(onPressed: _back),
-          title: const Text('校园一卡通'),
-          actions: [
-            PopupMenuButton<_Menu>(
-              enabled: !_clearing,
-              tooltip: '网页操作',
-              onSelected: _select,
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: _Menu.back,
-                  enabled: _canBack,
-                  child: const Text('网页后退'),
-                ),
-                const PopupMenuItem(value: _Menu.refresh, child: Text('刷新')),
-                const PopupMenuItem(value: _Menu.home, child: Text('回到一卡通首页')),
-                const PopupMenuItem(value: _Menu.sync, child: Text('同步本页信息')),
-                const PopupMenuItem(
-                  value: _Menu.browser,
-                  child: Text('在系统浏览器打开'),
-                ),
-                PopupMenuItem(
-                  value: _Menu.clear,
-                  enabled: controller != null,
-                  child: const Text('清除一卡通登录缓存'),
-                ),
-              ],
-            ),
-          ],
-          bottom: _progress < 100
-              ? PreferredSize(
-                  preferredSize: const Size.fromHeight(3),
-                  child: LinearProgressIndicator(
-                    value: _progress == 0 ? null : _progress / 100,
-                  ),
-                )
-              : null,
-        ),
-        body: _hasError
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text(
-                        '一卡通网页加载失败，请重试或使用系统浏览器。',
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 12),
-                      FilledButton.tonal(
-                        onPressed: _loadHome,
-                        child: const Text('重试'),
-                      ),
-                      TextButton(
-                        onPressed: () => _openExternal(widget.site),
-                        child: const Text('浏览器打开'),
-                      ),
-                    ],
-                  ),
+    return Scaffold(
+      appBar: AppBar(
+        leading: BackButton(onPressed: () => Navigator.of(context).pop()),
+        title: const Text('校园一卡通'),
+        actions: [
+          IconButton(
+            tooltip: '网页后退',
+            icon: const Icon(Icons.arrow_back_rounded),
+            onPressed: _canBack && !_clearing ? _webBack : null,
+          ),
+          IconButton(
+            tooltip: '同步本页信息',
+            icon: const Icon(Icons.sync_rounded),
+            onPressed: !_clearing ? _manualSync : null,
+          ),
+          PopupMenuButton<_Menu>(
+            enabled: !_clearing,
+            tooltip: '网页操作',
+            onSelected: _select,
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: _Menu.refresh, child: Text('刷新')),
+              const PopupMenuItem(value: _Menu.home, child: Text('回到一卡通首页')),
+              const PopupMenuItem(
+                value: _Menu.browser,
+                child: Text('在系统浏览器打开'),
+              ),
+              PopupMenuItem(
+                value: _Menu.clear,
+                enabled: controller != null,
+                child: const Text('清除一卡通登录缓存'),
+              ),
+            ],
+          ),
+        ],
+        bottom: _progress < 100
+            ? PreferredSize(
+                preferredSize: const Size.fromHeight(3),
+                child: LinearProgressIndicator(
+                  value: _progress == 0 ? null : _progress / 100,
                 ),
               )
-            : controller == null
-            ? const Center(child: CircularProgressIndicator())
-            : WebViewWidget(key: ObjectKey(controller), controller: controller),
+            : null,
       ),
+      body: _hasError
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      '一卡通网页加载失败，请重试或使用系统浏览器。',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton.tonal(
+                      onPressed: _loadHome,
+                      child: const Text('重试'),
+                    ),
+                    TextButton(
+                      onPressed: () => _openExternal(widget.site),
+                      child: const Text('浏览器打开'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : controller == null
+          ? const Center(child: CircularProgressIndicator())
+          : WebViewWidget(key: ObjectKey(controller), controller: controller),
     );
   }
 }

@@ -6,17 +6,20 @@ import 'parcel_actions.dart';
 import 'parcel_capture_bridge.dart';
 import 'parcel_center_page.dart';
 import 'parcel_editor_sheet.dart';
+import 'parcel_identity_webview_page.dart';
 
 class ParcelHomeCard extends StatelessWidget {
   const ParcelHomeCard({
     required this.session,
     required this.capture,
     required this.now,
+    required this.identityNavigator,
     super.key,
   });
   final CampusSession session;
   final ParcelCaptureController capture;
   final DateTime Function() now;
+  final ParcelIdentityNavigator identityNavigator;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -124,11 +127,21 @@ class ParcelHomeCard extends StatelessWidget {
                           session: session,
                           capture: capture,
                           now: now,
+                          identityNavigator: identityNavigator,
                         ),
                       ),
                     ),
                     icon: const Icon(Icons.search_rounded),
                     label: const Text('全部与检索'),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: () => identityNavigator.open(
+                      context,
+                      session: session,
+                      now: now,
+                    ),
+                    icon: const Icon(Icons.qr_code_2_rounded),
+                    label: const Text('显示身份码'),
                   ),
                   TextButton(
                     onPressed: () => pasteParcelCodes(context, session, now),

@@ -44,6 +44,18 @@ class _ParcelSettingsState extends State<_ParcelSettingsPage> {
     (center) => center.withSettings(change(center.settings)),
   );
 
+  Future<void> _editIdentityUrl(String currentUrl) async {
+    final url = await showDialog<String>(
+      context: context,
+      builder: (_) => _IdentityUrlDialog(currentUrl: currentUrl),
+    );
+    if (url != null && mounted) {
+      await _updateSettings(
+        (settings) => settings.copyWith(identityCodeUrl: url),
+      );
+    }
+  }
+
   Future<void> _addRule() async {
     final input =
         await showDialog<({String name, String code, String station})>(
@@ -129,6 +141,28 @@ class _ParcelSettingsState extends State<_ParcelSettingsPage> {
             ] else
               const Text('当前平台可使用粘贴识别和手动添加。'),
             const Text('应用仅在本机筛选常见短信和快递应用的取件通知。快递记录保存在本机加密存储中。'),
+            const SectionTitle('菜鸟身份码出库'),
+            Card(
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    title: const Text('打开身份码时自动调亮屏幕'),
+                    value: settings.boostIdentityBrightness,
+                    onChanged: (value) => _updateSettings(
+                      (current) =>
+                          current.copyWith(boostIdentityBrightness: value),
+                    ),
+                  ),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  ListTile(
+                    title: const Text('身份码网页地址'),
+                    subtitle: Text(settings.identityCodeUrl),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => _editIdentityUrl(settings.identityCodeUrl),
+                  ),
+                ],
+              ),
+            ),
             const SectionTitle('短信试解析'),
             TextField(
               controller: _sample,
@@ -186,6 +220,79 @@ class _ParcelSettingsState extends State<_ParcelSettingsPage> {
         );
       },
     ),
+  );
+}
+
+class _IdentityUrlDialog extends StatefulWidget {
+  const _IdentityUrlDialog({required this.currentUrl});
+
+  final String currentUrl;
+
+  @override
+  State<_IdentityUrlDialog> createState() => _IdentityUrlDialogState();
+}
+
+class _IdentityUrlDialogState extends State<_IdentityUrlDialog> {
+  late final _url = TextEditingController(text: widget.currentUrl);
+  String? _error;
+
+  @override
+  void dispose() {
+    _url.dispose();
+    super.dispose();
+  }
+
+  void _fill(String url) {
+    _url.text = url;
+    setState(() => _error = null);
+  }
+
+  void _save() {
+    try {
+      Navigator.pop(context, parseParcelIdentityUrl(_url.text).toString());
+    } on FormatException catch (error) {
+      setState(() => _error = error.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('身份码网页地址'),
+    scrollable: true,
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TextField(
+          controller: _url,
+          keyboardType: TextInputType.url,
+          autocorrect: false,
+          decoration: InputDecoration(
+            labelText: 'HTTPS 网页地址',
+            errorText: _error,
+          ),
+        ),
+        Wrap(
+          spacing: 6,
+          children: [
+            TextButton(
+              onPressed: () => _fill(defaultParcelIdentityCodeUrl),
+              child: const Text('填入默认入口'),
+            ),
+            TextButton(
+              onPressed: () => _fill(alternateParcelIdentityCodeUrl),
+              child: const Text('填入备用入口'),
+            ),
+          ],
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('取消'),
+      ),
+      FilledButton(onPressed: _save, child: const Text('保存')),
+    ],
   );
 }
 

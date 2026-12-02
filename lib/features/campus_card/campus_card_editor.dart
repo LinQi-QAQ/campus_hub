@@ -43,7 +43,11 @@ class _CampusCardEditorState extends State<_CampusCardEditor> {
   late final _balance = TextEditingController(
     text: _initial.balance == null ? '' : yuan(_initial.balance!),
   );
+  late final _pendingBalance = TextEditingController(
+    text: _initial.pendingBalance == null ? '' : yuan(_initial.pendingBalance!),
+  );
   late final _threshold = TextEditingController(text: yuan(_initial.threshold));
+  late bool _autoRefreshOnLaunch = _initial.autoRefreshOnLaunch;
   bool _saving = false;
   String? _error;
 
@@ -55,6 +59,7 @@ class _CampusCardEditorState extends State<_CampusCardEditor> {
       _number,
       _status,
       _balance,
+      _pendingBalance,
       _threshold,
     ]) {
       controller.dispose();
@@ -89,6 +94,7 @@ class _CampusCardEditorState extends State<_CampusCardEditor> {
       return card.withSettings(
         url: parseServiceUrl(_url.text).toString(),
         threshold: threshold,
+        autoRefreshOnLaunch: _autoRefreshOnLaunch,
       );
     }
     final name = _name.text.trim();
@@ -97,18 +103,24 @@ class _CampusCardEditorState extends State<_CampusCardEditor> {
     final balance = _balance.text.trim().isEmpty
         ? null
         : parseYuan(_balance.text);
+    final pendingBalance = _pendingBalance.text.trim().isEmpty
+        ? null
+        : parseYuan(_pendingBalance.text);
     final hasInfo =
         name.isNotEmpty ||
         number.isNotEmpty ||
         status.isNotEmpty ||
-        balance != null;
+        balance != null ||
+        pendingBalance != null;
     return CampusCardInfo(
       url: card.url,
       threshold: threshold,
+      autoRefreshOnLaunch: card.autoRefreshOnLaunch,
       holderName: name,
       cardNumber: number,
       status: status,
       balance: balance,
+      pendingBalance: pendingBalance,
       updatedAt: hasInfo ? widget.now() : null,
     );
   });
@@ -117,7 +129,7 @@ class _CampusCardEditorState extends State<_CampusCardEditor> {
     final ok = await confirm(
       context,
       title: '清空一卡通卡面信息？',
-      message: '清除首页缓存的姓名、学号或卡号、卡状态、余额与同步时间。',
+      message: '清除首页缓存的姓名、学号或卡号、卡状态、卡余额、过渡余额与同步时间。',
       action: '清空卡面信息',
     );
     if (mounted && ok) await _update((card) => card.clearSnapshot());
@@ -157,6 +169,13 @@ class _CampusCardEditorState extends State<_CampusCardEditor> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: const InputDecoration(labelText: '余额（元）'),
           ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _pendingBalance,
+            enabled: !_saving,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(labelText: '过渡余额（元）'),
+          ),
           const SizedBox(height: 12),
         ],
         TextField(
@@ -165,6 +184,16 @@ class _CampusCardEditorState extends State<_CampusCardEditor> {
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: const InputDecoration(labelText: '低余额提醒阈值（元）'),
         ),
+        if (widget.settingsOnly)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('打开软件时自动刷新余额'),
+            subtitle: const Text('复用本机网页登录态静默更新余额，未登录或过期时自动停止'),
+            value: _autoRefreshOnLaunch,
+            onChanged: _saving
+                ? null
+                : (value) => setState(() => _autoRefreshOnLaunch = value),
+          ),
         if (_error != null) ...[
           const SizedBox(height: 8),
           Text(

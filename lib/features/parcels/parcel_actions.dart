@@ -70,30 +70,43 @@ Future<void> markParcelPicked(
   CampusSession session,
   String id,
   DateTime Function() now,
+) => markParcelsPicked(context, session, [id], now);
+
+Future<void> markParcelsPicked(
+  BuildContext context,
+  CampusSession session,
+  Iterable<String> ids,
+  DateTime Function() now,
 ) async {
   final time = now();
-  final saved = await changeParcels(
-    context,
-    session,
-    (center) => center.markPicked(id, time),
-  );
-  if (!saved || !context.mounted) return;
+  final selected = ids.toSet();
+  final changed = <String>{};
+  final saved = await changeParcels(context, session, (center) {
+    changed.addAll(
+      center.items
+          .where(
+            (item) => selected.contains(item.id) && item.pickedUpAt == null,
+          )
+          .map((item) => item.id),
+    );
+    return center.markAllPicked(changed, time);
+  });
+  if (!saved || changed.isEmpty || !context.mounted) return;
   final messenger = ScaffoldMessenger.of(context);
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: const Text('已标记为已取'),
+        content: Text(
+          changed.length == 1 ? '已标记为已取' : '已标记 ${changed.length} 件为已取',
+        ),
         action: SnackBarAction(
           label: '撤销',
-          onPressed: () => changeParcels(context, session, (center) {
-            final item = center.items
-                .where((entry) => entry.id == id)
-                .firstOrNull;
-            return item?.pickedUpAt == time
-                ? center.restorePending(id)
-                : center;
-          }),
+          onPressed: () => changeParcels(
+            context,
+            session,
+            (center) => center.restoreAllPending(changed, pickedAt: time),
+          ),
         ),
       ),
     );

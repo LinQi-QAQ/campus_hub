@@ -10,5 +10,6 @@ abstract interface class CampusCardNavigator {
     required CampusCardAdapter external,
     required Future<void> Function(CampusCardSnapshot) onSnapshot,
     required Future<void> Function() onClearSnapshot,
+    VoidCallback? onLoginCacheCleared,
   });
 }

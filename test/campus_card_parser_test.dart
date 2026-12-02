@@ -10,6 +10,115 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('campus card visible text', () {
+    test('separates transitional balances in both card layouts', () {
+      for (final (source, amounts) in [
+        ('卡余额：0.00\n过渡余额：68.50', (0, 6850)),
+        ('0.00\n电子钱包(元)\n68.50\n过渡余额(元)', (0, 6850)),
+        ('68.50\n过渡余额(元)\n0.00\n卡余额(元)', (0, 6850)),
+        ('过渡余额：52.30', (null, 5230)),
+        ('卡余额：12.00\n过渡余额：30.00\n补贴余额：5.00\n水控余额：8.00', (1200, 3000)),
+        ('0.00\n电子钱包\n68\n.50\n过渡余额', (0, 6850)),
+        ('待圈存 余额（元）\n68\n.50\n元', (null, 6850)),
+        ('圈存余额：15.00\n过渡余额：0.00', (null, 0)),
+        ('未领余额: 2.45', (null, 245)),
+        ('未入账余额: 1.25', (null, 125)),
+        ('电子钱包\n0.00\n过渡余额', (null, 0)),
+        ('卡余额：0.00\n过渡余额', (0, null)),
+        ('过渡余额：68.50\n卡余额', (null, 6850)),
+        ('卡余额\n68.50\n过渡余额\n0.00', (6850, 0)),
+      ]) {
+        final snapshot = parseCampusCardSnapshot(source);
+        expect(
+          (snapshot.balance, snapshot.pendingBalance),
+          amounts,
+          reason: source,
+        );
+        expect(hasCampusCardData(snapshot), isTrue, reason: source);
+      }
+    });
+
+    test(
+      'rejects failures and unrelated amounts for the transitional balance',
+      () {
+        for (final source in [
+          '过渡余额 查询失败 0.00',
+          '8.50\n待圈存余额\n获取失败',
+          '圈存余额 加载失败',
+          '过渡余额 -12.50',
+          '-13\n.50\n过渡余额',
+          '过渡余额：1234567',
+          '123456\n未领余额',
+          '学号 3412\n过渡余额',
+          '12:30\n过渡余额',
+          '2026.11.29\n过渡余额',
+          '过渡余额\n2026\n.11\n.29',
+          '补贴余额：20.00\n过渡余额',
+          '过渡余额\n20.00\n补贴余额',
+          '水控余额 1.00\n冻结余额 8.50\n电费余额 9.00',
+          '充值 过渡余额：32.00',
+        ]) {
+          final snapshot = parseCampusCardSnapshot(source);
+          expect(snapshot.pendingBalance, isNull, reason: source);
+          expect(snapshot.balance, isNull, reason: source);
+        }
+      },
+    );
+
+    test(
+      'extracts the main wallet without taking adjacent secondary balances',
+      () {
+        for (final (source, cents) in [
+          ('68.50\n电子钱包(元)\n0.00\n过渡余额(元)', 6850),
+          ('过渡余额：0.00\n补贴余额：0.00\n电子钱包：45.20', 4520),
+          ('过渡余额：12.00\n水控余额：5.00', null),
+          ('电费 钱包余额 1.00\n充值 卡余额 0.00\n主钱包余额 33.20', 3320),
+          ('128.00元\n校园卡余额', 12800),
+          ('¥ 68.50\n卡余额(元)', 6850),
+          ('0.00\n补贴余额\n88.65\n卡余额', 8865),
+          ('卡余额\n68.50\n过渡余额\n0.00', 6850),
+          ('过渡余额:\n0.00\n电子钱包', null),
+          ('电子钱包\n0.00\n过渡余额', null),
+          ('8.50\n卡余额 查询失败 0.00', null),
+        ]) {
+          expect(
+            parseCampusCardSnapshot(source).balance,
+            cents,
+            reason: source,
+          );
+        }
+      },
+    );
+
+    test('normalizes split decimals and refuses identity, failure and time noise above labels', () {
+      final snapshot = parseCampusCardSnapshot(
+        '姓名 王小明\n学号 20240001\n88.65\n卡余额',
+      );
+      expect(snapshot.cardNumber, '20240001');
+      expect(snapshot.balance, 8865);
+      for (final source in [
+        '卡余额\n68\n.50\n元',
+        '68\n.50\n电子钱包',
+        '68 .50\n普通钱包',
+      ]) {
+        expect(parseCampusCardSnapshot(source).balance, 6850, reason: source);
+      }
+      for (final source in [
+        '姓名 王小明\n学号 20240001\n卡余额',
+        '学号 1234\n卡余额',
+        '13800138000\n卡内余额',
+        '123456\n校园卡余额',
+        '12:30\n卡余额',
+        '-13\n.50\n卡余额',
+        '2026.11.29\n电子钱包余额',
+        '卡余额\n2026\n.11\n.29',
+        '卡余额 查询失败 0.00',
+        '电子钱包\n获取失败\n0.00',
+        '余额 加载失败 0.00',
+      ]) {
+        expect(parseCampusCardSnapshot(source).balance, isNull, reason: source);
+      }
+    });
+
     test(
       'parses label variants, currency, full-width digits and separate lines',
       () {
@@ -40,6 +149,7 @@ void main() {
         );
         expect(snapshot, (
           balance: 1321,
+          pendingBalance: null,
           holderName: '张三',
           cardNumber: '202400001234',
           status: '正常',
@@ -49,6 +159,7 @@ void main() {
         );
         expect(alternative, (
           balance: null,
+          pendingBalance: null,
           holderName: '阿依·李',
           cardNumber: '2024****1234',
           status: '已挂失',
@@ -176,6 +287,7 @@ void main() {
     expect(migrated.toJson()..remove('campusCard'), legacy);
     expect(migrated.campusCard.url, 'https://old.example.invalid/card');
     expect(migrated.campusCard.balance, isNull);
+    expect(migrated.campusCard.pendingBalance, isNull);
     expect(migrated.campusCard.threshold, 2000);
   });
 
@@ -192,6 +304,7 @@ void main() {
     final date = DateTime.utc(2026, 11, 29, 1, 10);
     final next = before.mergeSnapshot((
       balance: 0,
+      pendingBalance: null,
       holderName: ' ',
       cardNumber: null,
       status: ' 冻结 ',
@@ -222,6 +335,95 @@ void main() {
     expect(next.clearSnapshot().updatedAt, isNull);
   });
 
+  test('calculates low balance from the sum of the recorded amounts', () {
+    for (final (balance, pending, total, isLow) in [
+      (null, null, null, false),
+      (1000, null, 1000, true),
+      (null, 0, 0, true),
+      (null, 6850, 6850, false),
+      (0, 6850, 6850, false),
+      (500, 1000, 1500, true),
+      (500, 1500, 2000, true),
+      (500, 1501, 2001, false),
+    ]) {
+      final card = CampusCardInfo(balance: balance, pendingBalance: pending);
+      expect(card.totalBalance, total);
+      expect(card.isLow, isLow);
+    }
+    expect(() => CampusCardInfo(pendingBalance: -1), throwsFormatException);
+  });
+
+  test(
+    'round-trips transitional balance and loads backups without that field',
+    () {
+      final date = DateTime.utc(2026, 12, 2);
+      final original = CampusCardInfo(balance: 500, pendingBalance: 6850);
+      final data = CampusData.defaults(date).copyWith(campusCard: original);
+      final restored = CampusData.fromJson(
+        jsonDecode(jsonEncode(data.toJson())),
+      );
+      expect(restored.campusCard.toJson(), original.toJson());
+      expect(
+        restored.campusCard.withSettings(threshold: 900).pendingBalance,
+        6850,
+      );
+      final oldBackup = data.toJson()
+        ..['campusCard'] = (original.toJson()..remove('pendingBalance'));
+      final old = CampusData.fromJson(jsonDecode(jsonEncode(oldBackup)))
+          .campusCard;
+      expect(old.balance, 500);
+      expect(old.pendingBalance, isNull);
+      expect(old.totalBalance, 500);
+
+      final missing = parseCampusCardSnapshot('卡余额：10.00');
+      final pendingOnly = parseCampusCardSnapshot('过渡余额：0.00');
+      final updated = original.mergeSnapshot(missing, date);
+      expect(updated.pendingBalance, 6850);
+      final zero = updated.mergeSnapshot(pendingOnly, date);
+      expect(zero.balance, 1000);
+      expect(zero.pendingBalance, 0);
+      expect(zero.clearSnapshot().pendingBalance, isNull);
+    },
+  );
+
+  test('the automatic refresh setting survives edits and old backups', () {
+    final original = CampusCardInfo(autoRefreshOnLaunch: false, balance: 500);
+    final stored = original.toJson();
+    expect(stored['autoRefreshOnLaunch'], isFalse);
+    expect(
+      CampusCardInfo.fromJson(
+        stored,
+        legacyUrl: defaultCampusCardUrl,
+      ).autoRefreshOnLaunch,
+      isFalse,
+    );
+    final legacy = {...stored}..remove('autoRefreshOnLaunch');
+    for (final input in [
+      legacy,
+      {...legacy, 'autoRefreshOnLaunch': 'false'},
+    ]) {
+      expect(
+        CampusCardInfo.fromJson(
+          input,
+          legacyUrl: defaultCampusCardUrl,
+        ).autoRefreshOnLaunch,
+        isTrue,
+      );
+    }
+    expect(original.clearSnapshot().autoRefreshOnLaunch, isFalse);
+    expect(original.withSettings(threshold: 100).autoRefreshOnLaunch, isFalse);
+    final merged = original.mergeSnapshot(
+      parseCampusCardSnapshot('卡余额：1.00'),
+      DateTime.utc(2026, 12, 2),
+    );
+    expect(merged.balance, 100);
+    expect(merged.autoRefreshOnLaunch, isFalse);
+    expect(
+      original.withSettings(autoRefreshOnLaunch: true).autoRefreshOnLaunch,
+      isTrue,
+    );
+  });
+
   test('diagnostics exclude card identity, balance, and configured URL', () {
     final data = CampusData.defaults(DateTime(2026, 11, 23)).copyWith(
       campusCard: CampusCardInfo(
@@ -229,6 +431,7 @@ void main() {
         holderName: '一卡通隐私姓名',
         cardNumber: '901112223333',
         balance: 234567,
+        pendingBalance: 789123,
         status: '已挂失',
       ),
     );
@@ -248,6 +451,8 @@ void main() {
       '901112223333',
       '234567',
       '2345.67',
+      '789123',
+      '7891.23',
       '已挂失',
     ]) {
       expect(diagnostics, isNot(contains(part)));

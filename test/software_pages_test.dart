@@ -332,7 +332,7 @@ void main() {
   );
 
   testWidgets(
-    'about entry displays the build and placeholders and opens native licenses',
+    'about entry displays the build, repository links and opens native licenses',
     (tester) async {
       _phoneSize(tester);
       await tester.pumpWidget(
@@ -350,9 +350,19 @@ void main() {
       expect(find.text('3.7.2（构建 68）'), findsOneWidget);
       expect(find.text('com.linqi.campus_hub'), findsOneWidget);
       expect(OpenSourceMeta.licenseName, 'MIT License');
+      expect(
+        OpenSourceMeta.repositoryUrl,
+        'https://github.com/LinQi-QAQ/campus_hub',
+      );
+      expect(
+        OpenSourceMeta.issuesUrl,
+        'https://github.com/LinQi-QAQ/campus_hub/issues',
+      );
       expect(find.text('MIT License'), findsOneWidget);
-      expect(find.text('即将开源至 GitHub 仓库'), findsOneWidget);
-      expect(find.text('打开仓库'), findsNothing);
+      expect(find.text('打开仓库'), findsOneWidget);
+      expect(find.text('复制仓库链接'), findsOneWidget);
+      expect(find.text('打开反馈页面'), findsOneWidget);
+      expect(find.text('即将开源至 GitHub 仓库'), findsNothing);
       await _tap(tester, find.text('本项目开源协议'));
       expect(find.text('暂无法读取项目协议全文。'), findsOneWidget);
       await _tap(tester, find.byType(BackButton));
@@ -363,6 +373,25 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('about page shows placeholder when repository links are empty', (
+    tester,
+  ) async {
+    _phoneSize(tester);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: AboutPage(
+          appInfo: _fakeInfo,
+          repositoryUrl: '',
+          issuesUrl: '',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('即将开源至 GitHub 仓库'), findsOneWidget);
+    expect(find.text('打开仓库'), findsNothing);
+    expect(find.text('打开反馈页面'), findsNothing);
+  });
 
   testWidgets('the about page displays the real bundled MIT license', (
     tester,
