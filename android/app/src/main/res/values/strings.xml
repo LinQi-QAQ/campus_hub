@@ -1,0 +1,8 @@
+<resources>
+    <string name="widget_next_name">校园日程 · 下节课</string>
+    <string name="widget_today_name">校园日程 · 今日课表</string>
+    <string name="widget_refresh">立即刷新</string>
+    <string name="widget_placeholder">打开校园日程同步课表</string>
+    <string name="widget_placeholder_date">校园日程</string>
+    <string name="widget_identity_shortcut">身份码</string>
+</resources>

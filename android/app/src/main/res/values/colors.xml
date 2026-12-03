@@ -1,0 +1,17 @@
+<resources>
+    <color name="widget_light_surface">#F3F7F7</color>
+    <color name="widget_light_border">#CCDAD7</color>
+    <color name="widget_light_title">#142822</color>
+    <color name="widget_light_detail">#4E635C</color>
+    <color name="widget_light_badge">#DDEBE6</color>
+    <color name="widget_dark_surface">#111822</color>
+    <color name="widget_dark_border">#394650</color>
+    <color name="widget_dark_title">#E7EFED</color>
+    <color name="widget_dark_detail">#ADBFC0</color>
+    <color name="widget_dark_badge">#293E40</color>
+    <color name="widget_system_accent">#1F7A5A</color>
+    <color name="widget_system_title">@color/widget_light_title</color>
+    <color name="widget_system_detail">@color/widget_light_detail</color>
+    <color name="widget_system_badge">@color/widget_light_badge</color>
+    <drawable name="widget_system_card">@drawable/widget_card_light</drawable>
+</resources>

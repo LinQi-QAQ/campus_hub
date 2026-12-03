@@ -27,6 +27,27 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <receiver
+            android:name=".CampusNextLessonWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_next_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/campus_next_lesson_widget_info"/>
+        </receiver>
+        <receiver
+            android:name=".CampusTodayScheduleWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_today_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/campus_today_schedule_widget_info"/>
+        </receiver>
+        <receiver android:name=".CampusWidgetRefreshReceiver" android:exported="false"/>
         <service
             android:name=".ParcelNotificationListenerService"
             android:label="校园日程"

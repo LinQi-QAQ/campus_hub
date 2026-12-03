@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'core/app_info.dart';
@@ -13,7 +15,9 @@ import 'features/campus_card/campus_card_navigation.dart';
 import 'features/campus_card/campus_card_refresh.dart';
 import 'features/campus_card/campus_card_webview_page.dart';
 import 'features/home/home_page.dart';
+import 'features/home_widget/home_widget_bridge.dart';
 import 'features/parcels/parcel_capture_bridge.dart';
+import 'features/parcels/parcel_center_page.dart';
 import 'features/parcels/parcel_identity_webview_page.dart';
 import 'features/schedule/week_page.dart';
 import 'features/settings/settings_page.dart';
@@ -32,6 +36,7 @@ class CampusApp extends StatefulWidget {
     this.parcelCaptureBridge = const PlatformParcelCaptureBridge(),
     this.parcelIdentityNavigator = const WebViewParcelIdentityNavigator(),
     this.wallpaperStore,
+    this.homeWidgetBridge = const PlatformHomeWidgetBridge(),
   });
 
   final CampusStore? store;
@@ -43,6 +48,7 @@ class CampusApp extends StatefulWidget {
   final ParcelCaptureBridge parcelCaptureBridge;
   final ParcelIdentityNavigator parcelIdentityNavigator;
   final WallpaperStore? wallpaperStore;
+  final HomeWidgetBridge? homeWidgetBridge;
 
   @override
   State<CampusApp> createState() => _CampusAppState();
@@ -146,6 +152,8 @@ class _CampusAppState extends State<CampusApp> {
           parcelIdentityNavigator: widget.parcelIdentityNavigator,
           wallpaperStore: _wallpapers,
           previewAppearance: _previewAppearance,
+          homeWidgetBridge:
+              widget.homeWidgetBridge ?? const PlatformHomeWidgetBridge(),
         );
       },
     ),
@@ -164,6 +172,7 @@ class _CampusShell extends StatefulWidget {
     required this.parcelIdentityNavigator,
     required this.wallpaperStore,
     required this.previewAppearance,
+    required this.homeWidgetBridge,
   });
 
   final CampusSession session;
@@ -176,6 +185,7 @@ class _CampusShell extends StatefulWidget {
   final ParcelIdentityNavigator parcelIdentityNavigator;
   final WallpaperStore wallpaperStore;
   final ValueChanged<AppPreferences?> previewAppearance;
+  final HomeWidgetBridge homeWidgetBridge;
 
   @override
   State<_CampusShell> createState() => _CampusShellState();
@@ -194,9 +204,87 @@ class _CampusShellState extends State<_CampusShell> {
     refresher: widget.cardRefresher,
     now: widget.now,
   );
+  late final HomeWidgetController _homeWidgets;
+  CampusWidgetLaunchAction? _pendingShortcut;
+  CampusWidgetLaunchAction? _activeShortcut;
+  int _shortcutGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _homeWidgets = HomeWidgetController(
+      session: widget.session,
+      bridge: widget.homeWidgetBridge,
+      now: widget.now,
+      onLaunchAction: _receiveWidgetShortcut,
+    );
+  }
+
+  void _receiveWidgetShortcut(CampusWidgetLaunchAction action) {
+    final queued = _pendingShortcut != null;
+    _pendingShortcut = action;
+    if (queued) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final shortcut = _pendingShortcut;
+      _pendingShortcut = null;
+      if (mounted && shortcut != null) unawaited(_openWidgetShortcut(shortcut));
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  Future<void> _openWidgetShortcut(CampusWidgetLaunchAction action) async {
+    final navigator = Navigator.of(context);
+    Route<dynamic>? top;
+    navigator.popUntil((route) {
+      top = route;
+      return true;
+    });
+    if (top is PopupRoute) return;
+    if (action == CampusWidgetLaunchAction.home) {
+      navigator.popUntil((route) => route.isFirst);
+      if (_tab != 0) setState(() => _tab = 0);
+      return;
+    }
+    final name = action == CampusWidgetLaunchAction.parcels
+        ? ParcelCenterPage.routeName
+        : WebViewParcelIdentityNavigator.routeName;
+    if (top?.settings.name == name || _activeShortcut == action) return;
+    if (top?.settings.name == ParcelCenterPage.routeName ||
+        top?.settings.name == WebViewParcelIdentityNavigator.routeName) {
+      navigator.popUntil((route) => route.isFirst);
+    }
+    _activeShortcut = action;
+    final generation = ++_shortcutGeneration;
+    try {
+      if (action == CampusWidgetLaunchAction.parcels) {
+        await navigator.push<void>(
+          MaterialPageRoute(
+            settings: RouteSettings(name: name),
+            builder: (_) => ParcelCenterPage(
+              session: widget.session,
+              capture: _parcelCapture,
+              now: widget.now,
+              identityNavigator: widget.parcelIdentityNavigator,
+            ),
+          ),
+        );
+      } else {
+        await widget.parcelIdentityNavigator.open(
+          context,
+          session: widget.session,
+          now: widget.now,
+        );
+      }
+    } on Exception {
+      if (mounted) inform(context, '无法打开小组件快捷入口');
+    } finally {
+      if (_shortcutGeneration == generation) _activeShortcut = null;
+    }
+  }
 
   @override
   void dispose() {
+    _homeWidgets.dispose();
     _cardRefresh.dispose();
     _parcelCapture.dispose();
     super.dispose();
@@ -245,6 +333,7 @@ class _CampusShellState extends State<_CampusShell> {
                     parcelCapture: _parcelCapture,
                     wallpaperStore: widget.wallpaperStore,
                     previewAppearance: widget.previewAppearance,
+                    homeWidgetController: _homeWidgets,
                   ),
                 ],
               ),

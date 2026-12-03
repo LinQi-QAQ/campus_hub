@@ -6,6 +6,8 @@ import '../../core/campus_session.dart';
 import '../../core/ui.dart';
 import '../../core/wallpaper_store.dart';
 import '../campus_card/campus_card_editor.dart';
+import '../home_widget/home_widget_bridge.dart';
+import '../home_widget/home_widget_page.dart';
 import '../schedule/schedule.dart';
 import '../parcels/parcel_capture_bridge.dart';
 import '../parcels/parcel_settings_page.dart';
@@ -22,6 +24,7 @@ class SettingsPage extends StatelessWidget {
     required this.parcelCapture,
     required this.wallpaperStore,
     required this.previewAppearance,
+    required this.homeWidgetController,
     super.key,
   });
   final CampusSession session;
@@ -30,6 +33,7 @@ class SettingsPage extends StatelessWidget {
   final ParcelCaptureController parcelCapture;
   final WallpaperStore wallpaperStore;
   final ValueChanged<AppPreferences?> previewAppearance;
+  final HomeWidgetController homeWidgetController;
 
   @override
   Widget build(BuildContext context) {
@@ -97,6 +101,18 @@ class SettingsPage extends StatelessWidget {
               ),
             ),
             detail: '主题、首页、本机数据与诊断',
+          ),
+          _setting(
+            '桌面小组件',
+            Icons.widgets_outlined,
+            () => Navigator.push<void>(
+              context,
+              MaterialPageRoute(
+                builder: (_) =>
+                    HomeWidgetPage(controller: homeWidgetController),
+              ),
+            ),
+            detail: '添加下节课、今日课表与快递快捷入口',
           ),
           _setting(
             '关于与开源',

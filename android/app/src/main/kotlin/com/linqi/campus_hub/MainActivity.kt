@@ -1,15 +1,34 @@
 package com.linqi.campus_hub
 
+import android.content.Intent
+import android.os.Bundle
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        dispatchWidgetIntent(intent)
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        dispatchWidgetIntent(intent)
+    }
+
+    private fun dispatchWidgetIntent(intent: Intent?) {
+        if (intent?.action != HomeWidgetPlugin.LAUNCH_INTENT) return
+        HomeWidgetPlugin.dispatchLaunchAction(intent.getStringExtra(HomeWidgetPlugin.LAUNCH_EXTRA))
+        intent.removeExtra(HomeWidgetPlugin.LAUNCH_EXTRA)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         flutterEngine.plugins.add(ParcelCapturePlugin())
         flutterEngine.plugins.add(ParcelIdentityNavigationPlugin())
+        flutterEngine.plugins.add(HomeWidgetPlugin())
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "com.linqi.campus_hub/display_brightness",

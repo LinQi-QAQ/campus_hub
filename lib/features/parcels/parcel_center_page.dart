@@ -12,6 +12,8 @@ import 'parcel_models.dart';
 import 'parcel_settings_page.dart';
 
 class ParcelCenterPage extends StatefulWidget {
+  static const routeName = '/parcels';
+
   const ParcelCenterPage({
     required this.session,
     required this.capture,

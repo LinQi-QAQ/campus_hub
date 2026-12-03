@@ -9,6 +9,10 @@
 -keep class com.linqi.campus_hub.ParcelNotificationListenerService { *; }
 -keep class com.linqi.campus_hub.ParcelCapturePlugin { *; }
 -keep class com.linqi.campus_hub.ParcelIdentityNavigationPlugin { *; }
+-keep class com.linqi.campus_hub.HomeWidgetPlugin { *; }
+-keep class com.linqi.campus_hub.CampusNextLessonWidgetProvider { *; }
+-keep class com.linqi.campus_hub.CampusTodayScheduleWidgetProvider { *; }
+-keep class com.linqi.campus_hub.CampusWidgetRefreshReceiver { *; }
 
 # Flutter's optional Play Store deferred components are unused in standalone APKs
 -dontwarn com.google.android.play.core.**

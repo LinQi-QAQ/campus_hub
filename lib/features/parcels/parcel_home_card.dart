@@ -123,6 +123,9 @@ class ParcelHomeCard extends StatelessWidget {
                   FilledButton.icon(
                     onPressed: () => Navigator.of(context).push<void>(
                       MaterialPageRoute(
+                        settings: const RouteSettings(
+                          name: ParcelCenterPage.routeName,
+                        ),
                         builder: (_) => ParcelCenterPage(
                           session: session,
                           capture: capture,

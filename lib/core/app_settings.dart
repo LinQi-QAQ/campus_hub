@@ -38,6 +38,7 @@ class AppPreferences {
     this.themeMode = AppThemeMode.system,
     this.showCountdownCard = true,
     this.showServiceSection = true,
+    this.showWidgetParcelBadge = true,
     this.accentColor = AppAccentColor.forest,
     this.backgroundPreset = AppBackgroundPreset.none,
     this.customBackgroundPath,
@@ -59,6 +60,10 @@ class AppPreferences {
         _ => true,
       },
       showServiceSection: switch (value['showServiceSection']) {
+        final bool visible => visible,
+        _ => true,
+      },
+      showWidgetParcelBadge: switch (value['showWidgetParcelBadge']) {
         final bool visible => visible,
         _ => true,
       },
@@ -86,6 +91,7 @@ class AppPreferences {
   final AppThemeMode themeMode;
   final bool showCountdownCard;
   final bool showServiceSection;
+  final bool showWidgetParcelBadge;
   final AppAccentColor accentColor;
   final AppBackgroundPreset backgroundPreset;
   final String? customBackgroundPath;
@@ -106,6 +112,7 @@ class AppPreferences {
     AppThemeMode? themeMode,
     bool? showCountdownCard,
     bool? showServiceSection,
+    bool? showWidgetParcelBadge,
     AppAccentColor? accentColor,
     AppBackgroundPreset? backgroundPreset,
     String? customBackgroundPath,
@@ -118,6 +125,7 @@ class AppPreferences {
     themeMode: themeMode ?? this.themeMode,
     showCountdownCard: showCountdownCard ?? this.showCountdownCard,
     showServiceSection: showServiceSection ?? this.showServiceSection,
+    showWidgetParcelBadge: showWidgetParcelBadge ?? this.showWidgetParcelBadge,
     accentColor: accentColor ?? this.accentColor,
     backgroundPreset: backgroundPreset ?? this.backgroundPreset,
     customBackgroundPath: clearCustomBackground
@@ -133,6 +141,7 @@ class AppPreferences {
     'themeMode': themeMode.name,
     'showCountdownCard': showCountdownCard,
     'showServiceSection': showServiceSection,
+    'showWidgetParcelBadge': showWidgetParcelBadge,
     'accentColor': accentColor.name,
     'backgroundPreset': backgroundPreset.name,
     'customBackgroundPath': ?customBackgroundPath,

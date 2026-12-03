@@ -1,0 +1,7 @@
+<resources>
+    <color name="widget_system_accent">#34D399</color>
+    <color name="widget_system_title">@color/widget_dark_title</color>
+    <color name="widget_system_detail">@color/widget_dark_detail</color>
+    <color name="widget_system_badge">@color/widget_dark_badge</color>
+    <drawable name="widget_system_card">@drawable/widget_card_dark</drawable>
+</resources>

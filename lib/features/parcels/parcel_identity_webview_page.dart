@@ -40,6 +40,8 @@ abstract interface class ParcelIdentityNavigator {
 }
 
 class WebViewParcelIdentityNavigator implements ParcelIdentityNavigator {
+  static const routeName = '/parcel-identity';
+
   const WebViewParcelIdentityNavigator({
     this.brightness = const MethodChannelScreenBrightnessBoost(),
   });
@@ -54,6 +56,7 @@ class WebViewParcelIdentityNavigator implements ParcelIdentityNavigator {
     String? initialStation,
   }) => Navigator.of(context).push<void>(
     MaterialPageRoute(
+      settings: const RouteSettings(name: routeName),
       builder: (_) => ParcelIdentityWebViewPage(
         session: session,
         now: now,
