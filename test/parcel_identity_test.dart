@@ -5,6 +5,7 @@ import 'package:campus_hub/core/app_info.dart';
 import 'package:campus_hub/core/campus_data.dart';
 import 'package:campus_hub/core/campus_session.dart';
 import 'package:campus_hub/core/device_store.dart';
+import 'package:campus_hub/core/ui.dart' show campusBase;
 import 'package:campus_hub/features/parcels/parcel_brightness.dart';
 import 'package:campus_hub/features/parcels/parcel_identity_code.dart';
 import 'package:campus_hub/features/parcels/parcel_identity_native_card.dart';
@@ -764,6 +765,14 @@ void main() {
       view.payload = _readyProbe();
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.text(_fixtureCodeDisplay), findsOneWidget);
+      expect(
+        tester
+            .widget<ColoredBox>(
+              find.byKey(const ValueKey('parcel-identity-native-backdrop')),
+            )
+            .color,
+        campusBase(Brightness.light),
+      );
       expect(find.text('原网页'), findsOneWidget);
 
       await _tap(tester, find.text('查看原网页'));

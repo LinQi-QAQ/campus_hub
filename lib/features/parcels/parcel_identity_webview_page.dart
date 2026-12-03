@@ -709,8 +709,8 @@ class _ParcelIdentityWebViewPageState extends State<ParcelIdentityWebViewPage>
                   ),
                 if (!_webMode)
                   ColoredBox(
-                    color: Theme.of(context).scaffoldBackgroundColor
-                        .withAlpha(255),
+                    key: const ValueKey('parcel-identity-native-backdrop'),
+                    color: campusBase(Theme.of(context).brightness),
                     child: ParcelIdentityNativeCard(
                       snapshot: _snapshot,
                       failed: _codeFailed,

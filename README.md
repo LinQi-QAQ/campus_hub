@@ -32,11 +32,11 @@
 
 ## 界面预览
 
-> 当前展示为 UI 设计预览示意图（源自项目视觉方案 [`DESIGN.md`](./DESIGN.md)），后续将补充真机实拍截图。
+> 以下均为 Android 真机实拍截图（基于 `v1.0.0` 精简正式版）。
 
-| 今日首页 | 周课表视图 | 快递取件码中心 | 外观与自定义壁纸 |
-| :---: | :---: | :---: | :---: |
-| ![今日首页](./docs/images/preview-home.png) | ![周课表](./docs/images/preview-week.png) | ![快递中心](./docs/images/preview-parcels.png) | ![外观设置](./docs/images/preview-appearance.png) |
+| 今日首页与一卡通 | 周课表视图 | 软件内动态身份码 |
+| :---: | :---: | :---: |
+| ![今日首页与一卡通](./docs/images/real-home.jpg) | ![周课表视图](./docs/images/real-week.jpg) | ![软件内动态身份码](./docs/images/real-identity.jpg) |
 
 ---
 
