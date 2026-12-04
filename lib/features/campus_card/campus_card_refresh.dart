@@ -177,7 +177,9 @@ class _WebViewRefresh {
       controller = view;
       onHostChanged();
       await WidgetsBinding.instance.endOfFrame;
-      if (!_result.isCompleted) await view.loadRequest(site);
+      if (!_result.isCompleted) {
+        await view.loadRequest(site, headers: campusCardNoCacheHeaders);
+      }
     } catch (_) {
       _finish(CampusCardRefreshState.failed);
     }
@@ -283,8 +285,9 @@ class _WebViewRefresh {
         if (!_current(generation)) return;
         _latest = snapshot;
       }
-      // Two identical zero amounts can be an asynchronous loading placeholder.
-      if (offset >= _sampleOffsets[1] &&
+      // Wait through the 1600ms sample before early-finishing so async XHR
+      // updates can replace cached non-zero DOM values or zero placeholders.
+      if (offset >= _sampleOffsets[2] &&
           snapshot == _previousSample &&
           snapshot.balance != null &&
           snapshot.pendingBalance != null &&
@@ -335,7 +338,7 @@ class CampusCardRefreshController extends ChangeNotifier
     required this.now,
     CampusCardRefresher? refresher,
     Duration launchDelay = const Duration(milliseconds: 500),
-    this.cooldown = const Duration(minutes: 5),
+    this.cooldown = Duration.zero,
   }) : _refresher = refresher ?? WebViewCampusCardRefresher(),
        _ownsRefresher = refresher == null,
        _configuredUrl = session.data.campusCard.url {
@@ -359,6 +362,7 @@ class CampusCardRefreshController extends ChangeNotifier
   DateTime? _lastAttempt;
   int _token = 0;
   int _pauseCount = 0;
+  bool _backgrounded = false;
   bool _automatic = false;
   bool _disposed = false;
   CampusCardRefreshState _state = CampusCardRefreshState.idle;
@@ -379,10 +383,14 @@ class CampusCardRefreshController extends ChangeNotifier
   void didChangeAppLifecycleState(AppLifecycleState state) {
     switch (state) {
       case AppLifecycleState.resumed:
-        if (_launch == null) unawaited(_autoRefresh());
+        if (_backgrounded) {
+          _backgrounded = false;
+          if (_launch == null) unawaited(_autoRefresh());
+        }
       case AppLifecycleState.hidden ||
           AppLifecycleState.paused ||
           AppLifecycleState.detached:
+        _backgrounded = true;
         cancel();
       case AppLifecycleState.inactive:
         break;
@@ -408,7 +416,11 @@ class CampusCardRefreshController extends ChangeNotifier
       return;
     }
     final last = _lastAttempt;
-    if (last != null && now().difference(last) <= cooldown) return;
+    if (cooldown > Duration.zero &&
+        last != null &&
+        now().difference(last) <= cooldown) {
+      return;
+    }
     await _refresh(automatic: true);
   }
 

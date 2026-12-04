@@ -118,7 +118,10 @@ class _CampusCardWebViewState extends State<CampusCardWebViewPage> {
       );
       if (!mounted) return;
       setState(() => _controller = controller);
-      await controller.loadRequest(widget.site);
+      await controller.loadRequest(
+        widget.site,
+        headers: campusCardNoCacheHeaders,
+      );
     } catch (_) {
       _pageError();
     }
@@ -402,7 +405,10 @@ class _CampusCardWebViewState extends State<CampusCardWebViewPage> {
         await _initialize();
       } else {
         _pageStarted();
-        await controller.loadRequest(widget.site);
+        await controller.loadRequest(
+          widget.site,
+          headers: campusCardNoCacheHeaders,
+        );
       }
     } catch (_) {
       _pageError();

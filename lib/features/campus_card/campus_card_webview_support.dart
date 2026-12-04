@@ -4,6 +4,11 @@ import 'campus_card_parser.dart';
 
 const _textMarker = 'campus-card:';
 
+const campusCardNoCacheHeaders = <String, String>{
+  'Cache-Control': 'no-cache',
+  'Pragma': 'no-cache',
+};
+
 final _invalidNavigation = RegExp(r'[\s\x00-\x1f\x7f\\]|%(?![0-9a-fA-F]{2})');
 const _blockedNavigationSchemes = {
   'javascript',

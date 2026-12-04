@@ -9,6 +9,7 @@ import 'package:campus_hub/features/campus_card/campus_card_navigation.dart';
 import 'package:campus_hub/features/campus_card/campus_card_parser.dart';
 import 'package:campus_hub/features/campus_card/campus_card_refresh.dart';
 import 'package:campus_hub/features/campus_card/campus_card_webview_page.dart';
+import 'package:campus_hub/features/campus_card/campus_card_webview_support.dart';
 import 'package:campus_hub/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -234,6 +235,7 @@ class _CardWebView extends web.PlatformWebViewController {
   String visibleText = '姓名 王小明\n学号 202411111234\n卡状态 正常\n校园卡余额 0.00';
   bool hasHistory = true;
   int backCalls = 0;
+  Map<String, String> lastHeaders = const {};
   final scripts = <String>[];
 
   void finishAt(String url) {
@@ -276,6 +278,7 @@ class _CardWebView extends web.PlatformWebViewController {
   @override
   Future<void> loadRequest(web.LoadRequestParams params) async {
     final url = params.uri.toString();
+    lastHeaders = params.headers;
     location = url;
     delegate.started(url);
     delegate.progress?.call(20);
@@ -352,7 +355,7 @@ void main() {
   });
 
   testWidgets(
-    'launch refresh updates cached amounts and observes the resume cooldown',
+    'launch refresh updates cached amounts and refreshes on every reopen from background',
     (tester) async {
       final refresher = _FakeRefresh();
       addTearDown(refresher.dispose);
@@ -390,14 +393,30 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
       expect(find.text('刷新中'), findsNothing);
 
-      now = now.add(const Duration(minutes: 5));
-      _resumeApp(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
       expect(refresher.attempts, hasLength(1));
-      now = now.add(const Duration(seconds: 1));
+
       _resumeApp(tester);
       await tester.pump();
       expect(refresher.attempts, hasLength(2));
+      final secondSnapshot = parseCampusCardSnapshot('卡余额：5.00\n过渡余额：63.50');
+      final secondWrite = refresher.attempts[1].onSnapshot(secondSnapshot);
+      await tester.pump();
+      await secondWrite;
+      expect(find.text('卡余额 ¥5.00'), findsOneWidget);
+      expect(find.text('过渡余额 ¥63.50'), findsOneWidget);
+      refresher.attempts[1].finish(
+        CampusCardRefreshState.updated,
+        snapshot: secondSnapshot,
+      );
+      await tester.pumpAndSettle();
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(refresher.attempts, hasLength(3));
       await tester.pumpWidget(const SizedBox.shrink());
       expect(refresher.cancellations, 1);
     },
@@ -577,6 +596,7 @@ void main() {
       expect(host, findsOneWidget);
       expect(tester.getSize(host), const Size(2, 2));
       final view = platform.controller;
+      expect(view.lastHeaders, campusCardNoCacheHeaders);
       final decision = await view.delegate.navigate(
         const web.NavigationRequest(url: 'alipay://launch', isMainFrame: true),
       );
@@ -601,6 +621,7 @@ void main() {
       await tester.pump();
       expect(host, findsOneWidget);
       final ssoBounce = platform.controller;
+      expect(ssoBounce.lastHeaders, campusCardNoCacheHeaders);
       // Silent CAS 302 redirect through id.scuec.edu.cn is allowed to return to business page.
       expect(
         await ssoBounce.delegate.navigate(
@@ -615,10 +636,32 @@ void main() {
       ssoBounce.finishAt(_business);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
+      expect(host, findsOneWidget);
+      ssoBounce.visibleText = '卡余额：9.50\n过渡余额：32.50';
+      await tester.pump(const Duration(milliseconds: 1000));
+      expect(store.data.campusCard.balance, 950);
+      expect(store.data.campusCard.pendingBalance, 3250);
+      expect(host, findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 1600));
       await tester.pumpAndSettle();
       expect(host, findsNothing);
-      expect(store.data.campusCard.balance, 1200);
-      expect(store.data.campusCard.pendingBalance, 3000);
+      expect(store.data.campusCard.balance, 950);
+      expect(store.data.campusCard.pendingBalance, 3250);
+
+      await tester.tap(refresh);
+      await tester.pump();
+      await tester.pump();
+      expect(host, findsOneWidget);
+      final stable = platform.controller;
+      stable.visibleText = '卡余额：9.50\n过渡余额：32.50';
+      stable.finishAt(_business);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(host, findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 1000));
+      await tester.pumpAndSettle();
+      expect(host, findsNothing);
+      expect(stable.scripts, hasLength(3));
 
       await tester.tap(refresh);
       await tester.pump();
@@ -662,6 +705,7 @@ void main() {
       );
       await _tap(tester, find.text('查看更多'));
       final first = platform.controller;
+      expect(first.lastHeaders, campusCardNoCacheHeaders);
       final webBack = find.widgetWithIcon(IconButton, Icons.arrow_back_rounded);
       expect(tester.widget<IconButton>(webBack).onPressed, isNull);
       first.finishAt(_business);
