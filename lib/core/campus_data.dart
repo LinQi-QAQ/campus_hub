@@ -1,4 +1,5 @@
 import '../features/campus_card/campus_card.dart';
+import '../features/exams/exam_models.dart';
 import '../features/parcels/parcel_models.dart';
 import '../features/schedule/schedule.dart';
 import '../features/schedule/schedule_exchange.dart';
@@ -10,6 +11,7 @@ class CampusData {
     String? campusCardUrl,
     CampusCardInfo? campusCard,
     this.parcels = const ParcelCenter.empty(),
+    this.exams = const ExamCenter.empty(),
     this.preferences = const AppPreferences(),
   }) : campusCard =
            campusCard ??
@@ -34,6 +36,7 @@ class CampusData {
               legacyUrl: legacyCardUrl,
             ),
       parcels: ParcelCenter.fromJson(json['parcels']),
+      exams: ExamCenter.fromJson(json['exams']),
       preferences: AppPreferences.fromJson(json['preferences']),
     );
   }
@@ -42,6 +45,7 @@ class CampusData {
   final CampusCardInfo campusCard;
   String get campusCardUrl => campusCard.url;
   final ParcelCenter parcels;
+  final ExamCenter exams;
   final AppPreferences preferences;
 
   CampusData copyWith({
@@ -49,6 +53,7 @@ class CampusData {
     String? campusCardUrl,
     CampusCardInfo? campusCard,
     ParcelCenter? parcels,
+    ExamCenter? exams,
     AppPreferences? preferences,
   }) => CampusData(
     schedule: schedule ?? this.schedule,
@@ -58,6 +63,7 @@ class CampusData {
             ? this.campusCard
             : this.campusCard.withSettings(url: campusCardUrl)),
     parcels: parcels ?? this.parcels,
+    exams: exams ?? this.exams,
     preferences: preferences ?? this.preferences,
   );
 
@@ -68,6 +74,7 @@ class CampusData {
     'campusCardUrl': campusCardUrl,
     'campusCard': campusCard.toJson(),
     'parcels': parcels.toJson(),
+    'exams': exams.toJson(),
     'preferences': preferences.toJson(),
   };
 }

@@ -39,18 +39,63 @@ List<Course> importIcal(String input, TermSettings term) =>
 IcalImportResult importIcalCompatible(String input, TermSettings term) =>
     _importCalendar(input, term, compatible: true);
 
-IcalImportResult _importCalendar(
-  String input,
-  TermSettings term, {
-  required bool compatible,
-}) {
+List<_IcalEvent> _calendarEvents(String input) {
   final lines = withoutBom(input)
       .replaceAll(RegExp(r'\r?\n[ \t]'), '')
       .split(RegExp(r'\r\n|\n|\r'));
   if (!lines.any((line) => line.trim().toUpperCase() == 'BEGIN:VCALENDAR')) {
     throw const FormatException('该文件不是有效的 .ics 日历');
   }
-  final events = _events(lines);
+  return _events(lines);
+}
+
+typedef CalendarDisplayEvent = ({
+  String title,
+  DateTime start,
+  DateTime? end,
+  bool allDay,
+  String location,
+  String description,
+});
+
+/// Reads individual VEVENTs in campus time, without applying timetable recurrence.
+List<CalendarDisplayEvent> readCalendarDisplayEvents(String input) {
+  final result = <CalendarDisplayEvent>[];
+  for (final event in _calendarEvents(input)) {
+    final start = event.first('DTSTART');
+    final title = event.first('SUMMARY')?.text ?? '';
+    if (start == null ||
+        title.isEmpty ||
+        event.first('STATUS')?.text.toUpperCase() == 'CANCELLED') {
+      continue;
+    }
+    try {
+      final originalStart = start.date(_campusZone);
+      final startTime = tz.TZDateTime.from(originalStart, _campusZone);
+      final end = event.first('DTEND');
+      result.add((
+        title: title,
+        start: startTime,
+        end: end == null
+            ? null
+            : tz.TZDateTime.from(end.date(originalStart.location), _campusZone),
+        allDay: _icalDate.firstMatch(start.value)?.group(4) == null,
+        location: event.first('LOCATION')?.text ?? '',
+        description: event.first('DESCRIPTION')?.text ?? '',
+      ));
+    } on FormatException {
+      continue;
+    }
+  }
+  return result;
+}
+
+IcalImportResult _importCalendar(
+  String input,
+  TermSettings term, {
+  required bool compatible,
+}) {
+  final events = _calendarEvents(input);
   final replacements = <String, Set<int>>{};
   var skipped = 0;
   final reasons = <String>[];

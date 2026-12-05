@@ -37,6 +37,7 @@ class AppPreferences {
   const AppPreferences({
     this.themeMode = AppThemeMode.system,
     this.showCountdownCard = true,
+    this.showExamCard = true,
     this.showServiceSection = true,
     this.showWidgetParcelBadge = true,
     this.accentColor = AppAccentColor.forest,
@@ -56,6 +57,10 @@ class AppPreferences {
     return AppPreferences(
       themeMode: theme ?? AppThemeMode.system,
       showCountdownCard: switch (value['showCountdownCard']) {
+        final bool visible => visible,
+        _ => true,
+      },
+      showExamCard: switch (value['showExamCard']) {
         final bool visible => visible,
         _ => true,
       },
@@ -90,6 +95,7 @@ class AppPreferences {
 
   final AppThemeMode themeMode;
   final bool showCountdownCard;
+  final bool showExamCard;
   final bool showServiceSection;
   final bool showWidgetParcelBadge;
   final AppAccentColor accentColor;
@@ -111,6 +117,7 @@ class AppPreferences {
   AppPreferences copyWith({
     AppThemeMode? themeMode,
     bool? showCountdownCard,
+    bool? showExamCard,
     bool? showServiceSection,
     bool? showWidgetParcelBadge,
     AppAccentColor? accentColor,
@@ -124,6 +131,7 @@ class AppPreferences {
   }) => AppPreferences(
     themeMode: themeMode ?? this.themeMode,
     showCountdownCard: showCountdownCard ?? this.showCountdownCard,
+    showExamCard: showExamCard ?? this.showExamCard,
     showServiceSection: showServiceSection ?? this.showServiceSection,
     showWidgetParcelBadge: showWidgetParcelBadge ?? this.showWidgetParcelBadge,
     accentColor: accentColor ?? this.accentColor,
@@ -140,6 +148,7 @@ class AppPreferences {
   Map<String, Object> toJson() => {
     'themeMode': themeMode.name,
     'showCountdownCard': showCountdownCard,
+    'showExamCard': showExamCard,
     'showServiceSection': showServiceSection,
     'showWidgetParcelBadge': showWidgetParcelBadge,
     'accentColor': accentColor.name,

@@ -102,12 +102,14 @@ void main() {
         final changed = original.copyWith(
           themeMode: theme,
           showCountdownCard: false,
+          showExamCard: false,
         );
         final restored = AppPreferences.fromJson(
           jsonDecode(jsonEncode(changed.toJson())),
         );
         expect(restored.themeMode, theme);
         expect(restored.showCountdownCard, isFalse);
+        expect(restored.showExamCard, isFalse);
         expect(restored.showServiceSection, isTrue);
         expect(original.themeMode, AppThemeMode.system);
         expect(original.showCountdownCard, isTrue);
@@ -119,10 +121,12 @@ void main() {
     final partial = AppPreferences.fromJson({
       'themeMode': 'fromFuture',
       'showCountdownCard': 'false',
+      'showExamCard': 0,
       'showServiceSection': false,
     });
     expect(partial.themeMode, AppThemeMode.system);
     expect(partial.showCountdownCard, isTrue);
+    expect(partial.showExamCard, isTrue);
     expect(partial.showServiceSection, isFalse);
     expect(
       AppPreferences.fromJson({'themeMode': 'dark'}).toJson(),

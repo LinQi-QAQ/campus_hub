@@ -150,7 +150,7 @@ class _ExchangePageState extends State<ExchangePage> {
     final okay = await confirm(
       context,
       title: '恢复本机备份',
-      message: '这会替换当前课表、作息、软件偏好、一卡通与快递记录。',
+      message: '这会替换当前课表、作息、考试与倒计时、软件偏好、一卡通与快递记录。',
       action: '恢复备份',
     );
     if (!okay || !mounted) return;
@@ -248,7 +248,7 @@ class _ExchangePageState extends State<ExchangePage> {
             jsonEncoder.convert(widget.session.data.toJson()),
             'application/json',
           ),
-          detail: '包含课表、软件偏好、一卡通信息和校园服务备忘，文件为明文 JSON',
+          detail: '包含课表、考试与倒计时、软件偏好、一卡通与校园服务备忘，文件为明文 JSON',
         ),
         _tile('从完整备份恢复', Icons.settings_backup_restore_rounded, _restore),
       ],

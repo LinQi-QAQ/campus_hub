@@ -8,6 +8,8 @@ import '../campus_card/campus_card.dart';
 import '../campus_card/campus_card_navigation.dart';
 import '../campus_card/campus_card_refresh.dart';
 import '../campus_card/campus_card_tile.dart';
+import '../exams/exam_home_card.dart';
+import '../exams/exam_portal_webview_page.dart';
 import '../schedule/course_editor.dart';
 import '../schedule/schedule.dart';
 import '../parcels/parcel_capture_bridge.dart';
@@ -23,6 +25,7 @@ class HomePage extends StatefulWidget {
     required this.adapter,
     required this.cardNavigator,
     required this.cardRefresh,
+    required this.examPortalNavigator,
     required this.openWeek,
     required this.parcelCapture,
     required this.parcelIdentityNavigator,
@@ -34,6 +37,7 @@ class HomePage extends StatefulWidget {
   final CampusCardAdapter adapter;
   final CampusCardNavigator cardNavigator;
   final CampusCardRefreshController cardRefresh;
+  final ExamPortalNavigator examPortalNavigator;
   final VoidCallback openWeek;
   final ParcelCaptureController parcelCapture;
   final ParcelIdentityNavigator parcelIdentityNavigator;
@@ -44,6 +48,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   Timer? _clock;
+  Duration? _period;
 
   @override
   void initState() {
@@ -58,15 +63,18 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _syncCountdownClock() {
-    if (widget.session.data.preferences.showCountdownCard) {
-      _clock ??= Timer.periodic(
-        const Duration(seconds: 1),
-        (_) => setState(() {}),
-      );
-    } else {
-      _clock?.cancel();
-      _clock = null;
-    }
+    final data = widget.session.data;
+    final period = data.preferences.showCountdownCard
+        ? const Duration(seconds: 1)
+        : data.preferences.showExamCard && data.exams.entries.isNotEmpty
+        ? const Duration(minutes: 1)
+        : null;
+    if (period == _period) return;
+    _period = period;
+    _clock?.cancel();
+    _clock = period == null
+        ? null
+        : Timer.periodic(period, (_) => setState(() {}));
   }
 
   @override
@@ -129,6 +137,14 @@ class _HomePageState extends State<HomePage> {
           )
         else
           _todayTimeline(schedule.term, today, currentWeek!, now),
+        if (preferences.showExamCard) ...[
+          const SizedBox(height: 8),
+          ExamHomeCard(
+            session: widget.session,
+            now: widget.now,
+            portal: widget.examPortalNavigator,
+          ),
+        ],
         if (preferences.showServiceSection) ...[
           const SizedBox(height: 8),
           const SectionTitle('校园服务'),

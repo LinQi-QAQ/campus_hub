@@ -6,6 +6,8 @@ import '../../core/campus_session.dart';
 import '../../core/ui.dart';
 import '../../core/wallpaper_store.dart';
 import '../campus_card/campus_card_editor.dart';
+import '../exams/exam_center_page.dart';
+import '../exams/exam_portal_webview_page.dart';
 import '../home_widget/home_widget_bridge.dart';
 import '../home_widget/home_widget_page.dart';
 import '../schedule/schedule.dart';
@@ -25,6 +27,7 @@ class SettingsPage extends StatelessWidget {
     required this.wallpaperStore,
     required this.previewAppearance,
     required this.homeWidgetController,
+    required this.examPortalNavigator,
     super.key,
   });
   final CampusSession session;
@@ -34,11 +37,16 @@ class SettingsPage extends StatelessWidget {
   final WallpaperStore wallpaperStore;
   final ValueChanged<AppPreferences?> previewAppearance;
   final HomeWidgetController homeWidgetController;
+  final ExamPortalNavigator examPortalNavigator;
 
   @override
   Widget build(BuildContext context) {
     final data = session.data;
     final term = data.schedule.term;
+    final instant = now();
+    final upcoming = data.exams.entries
+        .where((entry) => !entry.isEnded(instant))
+        .length;
     return PageColumn(
       children: [
         const SectionTitle('课表'),
@@ -61,6 +69,12 @@ class SettingsPage extends StatelessWidget {
               MaterialPageRoute(builder: (_) => ExchangePage(session: session)),
             ),
             detail: 'ICS、CSV、JSON 与班级分享口令',
+          ),
+          _setting(
+            '考试与倒计时',
+            Icons.event_note_outlined,
+            () => openExamCenter(context, session, now, examPortalNavigator),
+            detail: upcoming == 0 ? '同步教务考试安排或添加日程' : '$upcoming 条即将到来的日程',
           ),
         ]),
         const SectionTitle('校园服务'),

@@ -376,6 +376,7 @@ void main() {
     await tester.pumpAndSettle();
     final buttons = find.text('手动添加');
     await tester.ensureVisible(buttons.first);
+    await tester.pumpAndSettle();
     await tester.tap(buttons.first);
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, '取件码'), '12-3-4058');

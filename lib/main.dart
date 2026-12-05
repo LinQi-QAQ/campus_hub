@@ -14,6 +14,7 @@ import 'features/campus_card/campus_card.dart';
 import 'features/campus_card/campus_card_navigation.dart';
 import 'features/campus_card/campus_card_refresh.dart';
 import 'features/campus_card/campus_card_webview_page.dart';
+import 'features/exams/exam_portal_webview_page.dart';
 import 'features/home/home_page.dart';
 import 'features/home_widget/home_widget_bridge.dart';
 import 'features/parcels/parcel_capture_bridge.dart';
@@ -32,6 +33,7 @@ class CampusApp extends StatefulWidget {
     this.adapter = const ExternalCampusCardAdapter(),
     this.cardNavigator = const WebViewCampusCardNavigator(),
     this.cardRefresher,
+    this.examPortalNavigator = const WebViewExamPortalNavigator(),
     this.appInfo = const SystemAppInfo(),
     this.parcelCaptureBridge = const PlatformParcelCaptureBridge(),
     this.parcelIdentityNavigator = const WebViewParcelIdentityNavigator(),
@@ -44,6 +46,7 @@ class CampusApp extends StatefulWidget {
   final CampusCardAdapter adapter;
   final CampusCardNavigator cardNavigator;
   final CampusCardRefresher? cardRefresher;
+  final ExamPortalNavigator examPortalNavigator;
   final AppInfo appInfo;
   final ParcelCaptureBridge parcelCaptureBridge;
   final ParcelIdentityNavigator parcelIdentityNavigator;
@@ -147,6 +150,7 @@ class _CampusAppState extends State<CampusApp> {
           adapter: widget.adapter,
           cardNavigator: widget.cardNavigator,
           cardRefresher: widget.cardRefresher,
+          examPortalNavigator: widget.examPortalNavigator,
           appInfo: widget.appInfo,
           parcelCaptureBridge: widget.parcelCaptureBridge,
           parcelIdentityNavigator: widget.parcelIdentityNavigator,
@@ -167,6 +171,7 @@ class _CampusShell extends StatefulWidget {
     required this.adapter,
     required this.cardNavigator,
     required this.cardRefresher,
+    required this.examPortalNavigator,
     required this.appInfo,
     required this.parcelCaptureBridge,
     required this.parcelIdentityNavigator,
@@ -180,6 +185,7 @@ class _CampusShell extends StatefulWidget {
   final CampusCardAdapter adapter;
   final CampusCardNavigator cardNavigator;
   final CampusCardRefresher? cardRefresher;
+  final ExamPortalNavigator examPortalNavigator;
   final AppInfo appInfo;
   final ParcelCaptureBridge parcelCaptureBridge;
   final ParcelIdentityNavigator parcelIdentityNavigator;
@@ -316,6 +322,7 @@ class _CampusShellState extends State<_CampusShell> {
                     adapter: widget.adapter,
                     cardNavigator: widget.cardNavigator,
                     cardRefresh: _cardRefresh,
+                    examPortalNavigator: widget.examPortalNavigator,
                     parcelCapture: _parcelCapture,
                     parcelIdentityNavigator: widget.parcelIdentityNavigator,
                     openWeek: () => setState(() => _tab = 1),
@@ -334,6 +341,7 @@ class _CampusShellState extends State<_CampusShell> {
                     wallpaperStore: widget.wallpaperStore,
                     previewAppearance: widget.previewAppearance,
                     homeWidgetController: _homeWidgets,
+                    examPortalNavigator: widget.examPortalNavigator,
                   ),
                 ],
               ),

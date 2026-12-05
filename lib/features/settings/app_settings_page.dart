@@ -177,7 +177,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
     final approved = await confirm(
       context,
       title: '重置软件所有本机数据？',
-      message: '请先前往「导入、分享与备份」导出完整备份。重置将清除课程、作息、软件偏好和校园服务配置。',
+      message: '请先前往「导入、分享与备份」导出完整备份。重置将清除课程、作息、考试与倒计时、软件偏好和校园服务配置。',
       action: '确认重置',
     );
     if (!mounted || !approved) return;
@@ -288,6 +288,16 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                         : (visible) => _changePreferences(
                             (current) =>
                                 current.copyWith(showCountdownCard: visible),
+                          ),
+                  ),
+                  SwitchListTile.adaptive(
+                    title: const Text('首页显示考试与倒计时卡片'),
+                    value: preferences.showExamCard,
+                    onChanged: _saving
+                        ? null
+                        : (visible) => _changePreferences(
+                            (current) =>
+                                current.copyWith(showExamCard: visible),
                           ),
                   ),
                   SwitchListTile.adaptive(
