@@ -515,6 +515,19 @@ void main() {
       await _tap(tester, find.byType(BackButton));
       expect(expired, findsNothing);
       expect(find.text('过渡余额 ¥68.50'), findsOneWidget);
+
+      _resumeApp(tester);
+      await tester.pump();
+      expect(refresher.attempts, hasLength(4));
+      refresher.attempts.last.finish(CampusCardRefreshState.failed);
+      await tester.pumpAndSettle();
+      final failed = find.text('刷新失败，点击右上角重试或「查看更多」');
+      expect(failed, findsOneWidget);
+      expect(find.text('过渡余额 ¥68.50'), findsOneWidget);
+      await _tap(tester, find.text('查看更多'));
+      await _tap(tester, find.text('模拟网页快照'));
+      await _tap(tester, find.byType(BackButton));
+      expect(failed, findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
@@ -689,6 +702,11 @@ void main() {
       expect(host, findsNothing);
       expect(find.text('合计 ¥42.00'), findsOneWidget);
       expect(find.text('刷新中'), findsNothing);
+      final failed = find.text('刷新失败，点击右上角重试或「查看更多」');
+      expect(failed, findsOneWidget);
+      await tester.tap(refresh);
+      await tester.pump();
+      expect(failed, findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

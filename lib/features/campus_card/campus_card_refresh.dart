@@ -499,7 +499,8 @@ class CampusCardRefreshController extends ChangeNotifier
   }
 
   void clearAuthenticationHint() {
-    if (state == CampusCardRefreshState.authRequired) {
+    if (state == CampusCardRefreshState.authRequired ||
+        state == CampusCardRefreshState.failed) {
       _setState(CampusCardRefreshState.idle);
     }
   }

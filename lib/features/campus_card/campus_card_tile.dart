@@ -194,6 +194,11 @@ class CampusCardTile extends StatelessWidget {
               Text(
                 '登录已过期，点击「查看更多」重新登录',
                 style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+              )
+            else if (refresh.state == CampusCardRefreshState.failed)
+              Text(
+                '刷新失败，点击右上角重试或「查看更多」',
+                style: text.bodySmall?.copyWith(color: colors.error),
               ),
             const SizedBox(height: 8),
             Wrap(
